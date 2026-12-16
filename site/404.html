@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Page Not Found — openTally</title>
+  <meta name="description" content="The requested page could not be found on openTally.">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:ital,wdth,wght@0,100..125,400..800;1,100..125,400..800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --color-primary: #0d0c22;
+      --color-primary-hover: #26253b;
+      --color-accent: #ea4c89;
+      --color-canvas: #ffffff;
+      --color-pink-tint: #fdedf3;
+      --color-hairline: #e7e7e9;
+      --ink: #0d0c22;
+      --ink-soft: #524b63;
+      --font-sans: "Mona Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-block-size: 100svh;
+      display: grid;
+      place-items: center;
+      background-color: var(--color-canvas);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      padding: 24px;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 2px;
+    }
+
+    .skip-link {
+      position: absolute;
+      inset-block-start: -120px;
+      inset-inline-start: 16px;
+      background-color: var(--color-primary);
+      color: var(--color-canvas);
+      padding: 10px 18px;
+      border-radius: 9999px;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .skip-link:focus { inset-block-start: 16px; }
+
+    .card {
+      inline-size: 100%;
+      max-inline-size: 520px;
+      background-color: var(--color-canvas);
+      border: 1px solid var(--color-hairline);
+      border-radius: 24px;
+      padding: clamp(28px, 5vw, 48px);
+      text-align: center;
+      box-shadow: 0 4px 32px rgba(0, 0, 0, 0.04);
+    }
+
+    .code {
+      display: inline-block;
+      margin: 0 0 12px 0;
+      padding: 8px 18px;
+      border-radius: 9999px;
+      background-color: var(--color-pink-tint);
+      color: var(--color-accent);
+      font-size: clamp(2.5rem, 6vw, 3.5rem);
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    h1 {
+      margin: 0 0 12px 0;
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    h1:focus { outline: none; }
+
+    p {
+      margin: 0 0 28px 0;
+      font-size: 16px;
+      line-height: 1.55;
+      color: var(--ink-soft);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: 49px;
+      padding: 12px 24px;
+      border-radius: 9999px;
+      background-color: var(--color-primary);
+      color: var(--color-canvas);
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .btn-primary:hover { background-color: var(--color-primary-hover); }
+
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: 49px;
+      padding: 12px 22px;
+      border-radius: 9999px;
+      border: 1px solid var(--color-hairline);
+      background-color: var(--color-canvas);
+      color: var(--color-primary);
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <main class="card">
+    <p class="code" aria-hidden="true">404</p>
+    <h1 id="main-content" tabindex="-1">Page not found</h1>
+    <p>That route does not exist on the openTally site. Return home to download the Windows or macOS desktop app.</p>
+    <div class="actions">
+      <a class="btn-primary" href="/">Back to openTally home</a>
+      <a class="btn-outline" href="https://github.com/Hootsworth/OpenTally">View GitHub repository</a>
+    </div>
+  </main>
+</body>
+</html>

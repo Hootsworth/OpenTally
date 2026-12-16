@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="openTally">
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#0d0c22"/>
+  <rect x="17" y="18" width="30" height="7" rx="3" fill="#ffffff"/>
+  <rect x="28.5" y="21" width="7" height="25" rx="3" fill="#ffffff"/>
+  <rect x="18" y="42" width="20" height="4" rx="2" fill="#ffffff"/>
+  <circle cx="45" cy="44" r="4.5" fill="#ea4c89"/>
+</svg>

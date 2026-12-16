@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://opentally.singulr.tech/sitemap.xml

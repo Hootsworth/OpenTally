@@ -1,0 +1,73 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "site/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Validate & Package Pages Artifact
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate site assets
+        run: |
+          set -euo pipefail
+          for f in site/index.html site/404.html site/CNAME site/.nojekyll site/favicon.svg site/favicon.png site/robots.txt site/sitemap.xml; do
+            test -e "$f" || { echo "Missing required file: $f"; exit 1; }
+          done
+
+          cname="$(tr -d '[:space:]' < site/CNAME)"
+          test "$cname" = "opentally.singulr.tech" || { echo "Unexpected CNAME: $cname"; exit 1; }
+
+          grep -q '<!DOCTYPE html>' site/index.html
+          grep -q '<h1' site/index.html
+          grep -q 'id="hero-download-btn"' site/index.html
+
+          if grep -Eiq '(linear|radial|conic)-gradient' site/index.html site/404.html; then
+            echo "Disallowed CSS gradient found"
+            exit 1
+          fi
+
+          if grep -Eiq '\sonclick\s*=' site/index.html site/404.html; then
+            echo "Disallowed inline onclick handler found"
+            exit 1
+          fi
+
+          echo "All site/ asset checks passed."
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
