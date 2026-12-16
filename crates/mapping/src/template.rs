@@ -18,6 +18,7 @@ pub enum TargetField {
     Currency,
     BillName,
     BillType,
+    BillCreditPeriod,
     CostCentre,
     CostCategory,
     TaxableAmount,
@@ -35,7 +36,12 @@ pub enum TargetField {
     UnitName,
     Quantity,
     Rate,
+    DiscountPercent,
+    BatchName,
+    MfgDate,
+    ExpiryDate,
     GodownName,
+    RunningBalance,
     GroupingKeyOverride,
 }
 

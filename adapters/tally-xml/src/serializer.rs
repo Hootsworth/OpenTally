@@ -319,6 +319,10 @@ pub fn serialize_vouchers_xml(company_name: &str, vouchers: &[CanonicalVoucher])
             }
         }
 
+        if !v.inventory_lines.is_empty() {
+            out.push_str("            <ISINVOICE>Yes</ISINVOICE>\n");
+        }
+
         for entry in &v.entries {
             let (is_deemed_positive, sign_prefix) = match entry.direction {
                 EntryDirection::Debit => ("Yes", "-"),
@@ -347,6 +351,18 @@ pub fn serialize_vouchers_xml(company_name: &str, vouchers: &[CanonicalVoucher])
                     "                <BILLTYPE>{}</BILLTYPE>",
                     esc(bill.bill_type.as_tally_str())
                 );
+                if let Some(cp) = bill
+                    .credit_period
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    let _ = writeln!(
+                        out,
+                        "                <BILLCREDITPERIOD>{}</BILLCREDITPERIOD>",
+                        esc(cp)
+                    );
+                }
                 let _ = writeln!(out, "                <AMOUNT>{bill_amt}</AMOUNT>");
                 out.push_str("              </BILLALLOCATIONS.LIST>\n");
             }
@@ -373,6 +389,109 @@ pub fn serialize_vouchers_xml(company_name: &str, vouchers: &[CanonicalVoucher])
             }
 
             out.push_str("            </ALLLEDGERENTRIES.LIST>\n");
+        }
+
+        if !v.inventory_lines.is_empty() {
+            let is_purchase = matches!(
+                v.voucher_type,
+                accounting::VoucherType::Purchase | accounting::VoucherType::DebitNote
+            );
+            let (item_deemed, item_sign) = if is_purchase {
+                ("Yes", "-")
+            } else {
+                ("No", "")
+            };
+            for item in &v.inventory_lines {
+                let item_amt = format!("{item_sign}{}", item.amount.to_canonical_string());
+                let qty_str = format!("{} {}", item.quantity, esc(&item.unit_name));
+                let rate_str = format!(
+                    "{}/{}",
+                    item.rate.to_canonical_string(),
+                    esc(&item.unit_name)
+                );
+
+                out.push_str("            <ALLINVENTORYENTRIES.LIST>\n");
+                let _ = writeln!(
+                    out,
+                    "              <STOCKITEMNAME>{}</STOCKITEMNAME>",
+                    esc(&item.stock_item_name)
+                );
+                let _ = writeln!(
+                    out,
+                    "              <ISDEEMEDPOSITIVE>{item_deemed}</ISDEEMEDPOSITIVE>"
+                );
+                let _ = writeln!(out, "              <RATE>{rate_str}</RATE>");
+                if let Some(disc) = item.discount_percent {
+                    let _ = writeln!(out, "              <DISCOUNT>{disc}</DISCOUNT>");
+                }
+                let _ = writeln!(out, "              <ACTUALQTY>{qty_str}</ACTUALQTY>");
+                let _ = writeln!(out, "              <BILLEDQTY>{qty_str}</BILLEDQTY>");
+                let _ = writeln!(out, "              <AMOUNT>{item_amt}</AMOUNT>");
+
+                if item.godown_name.is_some()
+                    || item.batch_name.is_some()
+                    || item.expiry_date.is_some()
+                {
+                    out.push_str("              <BATCHALLOCATIONS.LIST>\n");
+                    if let Some(godown) = item
+                        .godown_name
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                    {
+                        let _ = writeln!(
+                            out,
+                            "                <GODOWNNAME>{}</GODOWNNAME>",
+                            esc(godown)
+                        );
+                    }
+                    let batch = item
+                        .batch_name
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or("Primary Batch");
+                    let _ = writeln!(out, "                <BATCHNAME>{}</BATCHNAME>", esc(batch));
+                    if let Some(mfg) = item.mfg_date {
+                        let _ = writeln!(
+                            out,
+                            "                <MFDON>{}</MFDON>",
+                            mfg.format("%Y%m%d")
+                        );
+                    }
+                    if let Some(exp) = item.expiry_date {
+                        let _ = writeln!(
+                            out,
+                            "                <EXPIRYPERIOD>{}</EXPIRYPERIOD>",
+                            exp.format("%Y%m%d")
+                        );
+                    }
+                    let _ = writeln!(out, "                <AMOUNT>{item_amt}</AMOUNT>");
+                    out.push_str("              </BATCHALLOCATIONS.LIST>\n");
+                }
+
+                if let Some(ledger) = item
+                    .ledger_name
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    out.push_str("              <ACCOUNTINGALLOCATIONS.LIST>\n");
+                    let _ = writeln!(
+                        out,
+                        "                <LEDGERNAME>{}</LEDGERNAME>",
+                        esc(ledger)
+                    );
+                    let _ = writeln!(
+                        out,
+                        "                <ISDEEMEDPOSITIVE>{item_deemed}</ISDEEMEDPOSITIVE>"
+                    );
+                    let _ = writeln!(out, "                <AMOUNT>{item_amt}</AMOUNT>");
+                    out.push_str("              </ACCOUNTINGALLOCATIONS.LIST>\n");
+                }
+
+                out.push_str("            </ALLINVENTORYENTRIES.LIST>\n");
+            }
         }
 
         out.push_str("          </VOUCHER>\n");

@@ -9,6 +9,7 @@ import {
   Redo2,
   Scale,
   Scissors,
+  Sparkles,
   Undo2,
   Upload,
 } from "lucide-react";
@@ -152,11 +153,14 @@ export const VoucherExplorerScreen: React.FC<{ searchQuery: string }> = ({ searc
   const {
     vouchers,
     selectedVoucherId,
+    narrationRules,
     canUndo,
     canRedo,
     createBatch,
     updateVoucherInline,
     bulkEditVouchers,
+    applyBankNarrationRules,
+    setNarrationRules,
     undoVouchers,
     redoVouchers,
     setScreen,
@@ -164,9 +168,13 @@ export const VoucherExplorerScreen: React.FC<{ searchQuery: string }> = ({ searc
   } = useWorkbench();
   const [batchName, setBatchName] = useState("Batch-01");
   const [selectedVoucherIds, setSelectedVoucherIds] = useState<string[]>([]);
-  const [bulkMode, setBulkMode] = useState<"replace-ledger" | "find-narration" | null>(null);
+  const [bulkMode, setBulkMode] = useState<"replace-ledger" | "find-narration" | "bank-rules" | null>(null);
   const [bulkFrom, setBulkFrom] = useState("");
   const [bulkTo, setBulkTo] = useState("");
+  const [bankLedgerName, setBankLedgerName] = useState("HDFC Bank");
+  const [newRulePattern, setNewRulePattern] = useState("");
+  const [newRuleVtype, setNewRuleVtype] = useState("Payment");
+  const [newRuleLedger, setNewRuleLedger] = useState("");
 
   // Inline edit draft state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -339,6 +347,13 @@ export const VoucherExplorerScreen: React.FC<{ searchQuery: string }> = ({ searc
           >
             <Scale size={12} /> Auto Round-Off (≤ ₹1.00)
           </button>
+          <button
+            type="button"
+            className="btn-outline-sm"
+            onClick={() => setBulkMode(bulkMode === "bank-rules" ? null : "bank-rules")}
+          >
+            <Sparkles size={12} /> Bank Narration Rules ({narrationRules.filter((r) => r.enabled).length})
+          </button>
           {selectedVoucherIds.length > 0 && (
             <button type="button" className="btn-outline-sm" onClick={() => setSelectedVoucherIds([])}>
               Clear Selection
@@ -367,7 +382,84 @@ export const VoucherExplorerScreen: React.FC<{ searchQuery: string }> = ({ searc
         </div>
       </div>
 
-      {bulkMode && (
+      {bulkMode === "bank-rules" && (
+        <div className="card-surface" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <strong>Deterministic Bank Narration Rules</strong>
+              <input
+                className="field-input"
+                value={bankLedgerName}
+                onChange={(e) => setBankLedgerName(e.target.value)}
+                aria-label="Bank ledger name"
+                placeholder="Target Bank Ledger (e.g., HDFC Bank)"
+              />
+            </div>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={busy || vouchers.length === 0 || !bankLedgerName.trim()}
+              onClick={() => void applyBankNarrationRules(bankLedgerName)}
+            >
+              Apply Narration Rules
+            </button>
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <input
+              className="field-input"
+              value={newRulePattern}
+              onChange={(e) => setNewRulePattern(e.target.value)}
+              placeholder="Contains pattern (e.g., SWIGGY)"
+              aria-label="New narration rule pattern"
+            />
+            <select
+              className="select-dropdown"
+              value={newRuleVtype}
+              onChange={(e) => setNewRuleVtype(e.target.value)}
+              aria-label="New rule voucher type"
+            >
+              <option value="Payment">Payment</option>
+              <option value="Receipt">Receipt</option>
+              <option value="Contra">Contra</option>
+              <option value="Journal">Journal</option>
+            </select>
+            <input
+              className="field-input"
+              value={newRuleLedger}
+              onChange={(e) => setNewRuleLedger(e.target.value)}
+              placeholder="Counterparty Ledger (e.g., Staff Welfare)"
+              aria-label="New rule target ledger"
+            />
+            <button
+              type="button"
+              className="btn-outline-sm"
+              disabled={!newRulePattern.trim() || !newRuleLedger.trim()}
+              onClick={() => {
+                setNarrationRules([
+                  ...narrationRules,
+                  {
+                    id: `custom-${Date.now()}`,
+                    name: `${newRulePattern.trim()} -> ${newRuleLedger.trim()}`,
+                    priority: 50,
+                    match_kind: "Contains",
+                    pattern: newRulePattern.trim(),
+                    direction_filter: null,
+                    target_voucher_type: newRuleVtype,
+                    target_ledger: newRuleLedger.trim(),
+                    enabled: true,
+                  },
+                ]);
+                setNewRulePattern("");
+                setNewRuleLedger("");
+              }}
+            >
+              Add Rule
+            </button>
+          </div>
+        </div>
+      )}
+
+      {bulkMode && bulkMode !== "bank-rules" && (
         <form
           className="card-surface"
           style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}
@@ -607,7 +699,25 @@ export const VoucherExplorerScreen: React.FC<{ searchQuery: string }> = ({ searc
                   <tbody>
                     {activeVoucher.entries.map((e) => (
                       <tr key={e.id}>
-                        <td>{e.ledger_name}</td>
+                        <td>
+                          {e.ledger_name}
+                          {e.bill_allocations && e.bill_allocations.length > 0 && (
+                            <div style={{ fontSize: 11, color: "var(--color-ink-muted)" }}>
+                              Bills:{" "}
+                              {e.bill_allocations
+                                .map((b) => `${b.bill_type} ${b.bill_name}${b.credit_period ? ` (${b.credit_period})` : ""}`)
+                                .join(", ")}
+                            </div>
+                          )}
+                          {e.cost_centre_allocations && e.cost_centre_allocations.length > 0 && (
+                            <div style={{ fontSize: 11, color: "var(--color-ink-muted)" }}>
+                              Cost Centres:{" "}
+                              {e.cost_centre_allocations
+                                .map((c) => `${c.cost_centre_name}: ${c.amount}`)
+                                .join(", ")}
+                            </div>
+                          )}
+                        </td>
                         <td>
                           <span className={`badge ${e.direction === "Debit" ? "badge-plum" : "badge-neutral"}`}>
                             {e.direction}
@@ -619,6 +729,41 @@ export const VoucherExplorerScreen: React.FC<{ searchQuery: string }> = ({ searc
                   </tbody>
                 </table>
               </div>
+
+              {activeVoucher.inventory_lines && activeVoucher.inventory_lines.length > 0 && (
+                <div className="data-table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Stock Item</th>
+                        <th>Qty</th>
+                        <th>Rate / Disc%</th>
+                        <th>Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activeVoucher.inventory_lines.map((item, idx) => (
+                        <tr key={idx}>
+                          <td>
+                            <strong>{item.stock_item_name}</strong>
+                            {(item.godown_name || item.batch_name) && (
+                              <div style={{ fontSize: 11, color: "var(--color-ink-muted)" }}>
+                                {item.godown_name ?? ""} {item.batch_name ? `Batch ${item.batch_name}` : ""}
+                                {item.expiry_date ? ` (Exp ${item.expiry_date})` : ""}
+                              </div>
+                            )}
+                          </td>
+                          <td className="tabular-nums">{item.quantity} {item.unit_name}</td>
+                          <td className="tabular-nums">
+                            {item.rate}{item.discount_percent ? ` (-${item.discount_percent}%)` : ""}
+                          </td>
+                          <td className="tabular-nums">{item.amount}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               <div style={{ fontSize: 12, color: "var(--color-ink-muted)" }}>
                 <strong>Source Provenance:</strong> Rows {activeVoucher.row_numbers.join(", ")} ·{" "}

@@ -191,7 +191,7 @@ footer .mark{background:var(--yellow);color:var(--ink)}
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to main content</a>
-<div class="strip"><div class="wrap"><span><strong>v0.3.0</strong> — openTally is an Apache-2.0 open-source accounting workbench for Windows &amp; macOS</span><a class="link" href="https://github.com/Hootsworth/OpenTally/releases">GitHub Releases</a></div></div>
+<div class="strip"><div class="wrap"><span><strong>v0.6.0</strong> — openTally is an Apache-2.0 open-source accounting workbench for Windows &amp; macOS</span><a class="link" href="https://github.com/Hootsworth/OpenTally/releases">GitHub Releases</a></div></div>
 <header class="top"><div class="wrap nav">
   <a class="brand" href="#top" aria-label="openTally home"><span class="mark" aria-hidden="true">oT</span><span>open<b>Tally</b></span></a>
   <nav aria-label="Primary"><ul><li><a class="link" href="#downloads">Downloads</a></li><li><a class="link" href="#workflow">Workflow</a></li><li><a class="link" href="#compatibility">Compatibility</a></li><li><a class="link" href="#security">Security</a></li><li><a class="link" href="#faq">FAQ</a></li></ul></nav>
@@ -212,7 +212,7 @@ footer .mark{background:var(--yellow);color:var(--ink)}
       <a id="hero-download-btn" class="btn" href="https://github.com/Hootsworth/OpenTally/releases/latest"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></svg><span id="hero-download-label">Download openTally</span></a>
       <a class="link" href="https://github.com/Hootsworth/OpenTally">View source on GitHub</a>
     </div>
-    <p class="meta"><span id="hero-download-meta">v0.3.0 · Apache-2.0 · Choose Windows or macOS installer</span><a class="link" href="#downloads">All platforms &amp; installers</a></p>
+    <p class="meta"><span id="hero-download-meta">v0.6.0 · Apache-2.0 · Choose Windows or macOS installer</span><a class="link" href="#downloads">All platforms &amp; installers</a></p>
   </div>
 
   <div class="hero-art" aria-label="openTally workbench voucher preview">
@@ -260,7 +260,7 @@ footer .mark{background:var(--yellow);color:var(--ink)}
       <p class="req">macOS 12+ (Apple Silicon native) · Supports Tally XML file export &amp; private-LAN HTTP endpoints</p>
     </article>
   </div>
-  <div class="rel" role="status" aria-live="polite"><span id="release-status">Checking GitHub Releases for latest published v0.3.0 installers…</span><a class="link" href="https://github.com/Hootsworth/OpenTally/releases">Open Releases on GitHub</a></div>
+  <div class="rel" role="status" aria-live="polite"><span id="release-status">Checking GitHub Releases for latest published v0.6.0 installers…</span><a class="link" href="https://github.com/Hootsworth/OpenTally/releases">Open Releases on GitHub</a></div>
   <div class="src">
     <div><h3>Linux &amp; build from source</h3><p>Linux packages (<code>.AppImage</code> / <code>.deb</code>) are configured in CI alongside Windows &amp; macOS, or build locally with Rust + Node 22.</p></div>
     <div><div class="cp"><span id="copy-status" aria-live="polite"></span><button type="button" id="copy-build-cmd" class="btn sm">Copy commands</button></div>
@@ -353,7 +353,7 @@ npm --prefix apps/desktop run tauri build</code></pre></div>
 (function(){"use strict";
 var $=function(i){return document.getElementById(i)},RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
 var ALL="https://github.com/Hootsworth/OpenTally/releases",LATEST=ALL+"/latest",API="https://api.github.com/repos/Hootsworth/OpenTally/releases/latest";
-var S={detectedOs:"other",selectedOs:"windows",macArch:"apple-silicon",releaseVersion:"v0.3.0",assets:{winMsi:LATEST,winExe:LATEST,macArm:LATEST,macIntel:ALL,releaseFound:false}};
+var S={detectedOs:"other",selectedOs:"windows",macArch:"apple-silicon",releaseVersion:"v0.6.0",assets:{winMsi:LATEST,winExe:LATEST,macArm:LATEST,macIntel:ALL,releaseFound:false}};
 function detectPlatform(n){n=n||navigator;var p=(n.userAgentData&&n.userAgentData.platform)||"",l=n.platform||"",u=n.userAgent||"",c=(p+" "+l+" "+u).toLowerCase();
  if(/iphone|ipad|ipod|android/.test(c))return"other";if(/win/.test(p.toLowerCase())||/win/.test(l.toLowerCase())||/windows/.test(u.toLowerCase()))return"windows";return/mac/.test(c)?"macos":"other"}
 function dlFor(os){return os==="macos"?{url:S.assets.macArm,t:"Download for macOS (.dmg)",m:S.releaseVersion+" · Apple Silicon (aarch64) .dmg · Intel also on GitHub Releases"}:{url:S.assets.winMsi,t:"Download for Windows (.msi)",m:S.releaseVersion+" · Windows 10/11 64-bit (.msi) · NSIS .exe also available"}}
@@ -370,7 +370,7 @@ function render(){var w=S.selectedOs==="windows",m=S.selectedOs==="macos",a=dlFo
 function selectPlatform(os){if(os==="windows"||os==="macos"){S.selectedOs=os;render()}}
 function applyReleasePayload(r){var el=$("release-status"),A=S.assets;
  if(!r||!Array.isArray(r.assets)||!r.assets.length){A.releaseFound=false;A.winMsi=A.winExe=A.macArm=A.macIntel=ALL;el.textContent="Prebuilt installers publish automatically on GitHub Releases when a release tag is cut — or build from source below.";render();return}
- S.releaseVersion=r.tag_name||"v0.3.0";var fb=r.html_url||LATEST,f=function(re){return r.assets.find(function(x){return re.test(x.name||"")})},
+ S.releaseVersion=r.tag_name||"v0.6.0";var fb=r.html_url||LATEST,f=function(re){return r.assets.find(function(x){return re.test(x.name||"")})},
  msi=f(/\.msi$/i),exe=f(/\.exe$/i),arm=f(/(aarch64|arm64).*\.dmg$/i)||r.assets.find(function(x){return/\.dmg$/i.test(x.name||"")&&!/(x64|x86_64|intel)/i.test(x.name||"")}),intel=f(/(x64|x86_64|intel).*\.dmg$/i),u=function(x,d){return x&&x.browser_download_url?x.browser_download_url:d};
  A.winMsi=u(msi,fb);A.winExe=u(exe,fb);A.macArm=u(arm,fb);A.macIntel=u(intel,ALL);A.releaseFound=!!(msi||exe||arm);
  el.textContent=A.releaseFound?"Latest release "+S.releaseVersion+" detected from GitHub Releases — direct Windows & macOS installers linked below.":"Release "+S.releaseVersion+" found on GitHub Releases — view all packaged assets on GitHub.";render()}

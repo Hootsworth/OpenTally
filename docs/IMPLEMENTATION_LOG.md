@@ -47,3 +47,18 @@ This log records completed milestones, key engineering decisions, verification e
   - Added React UI controls in Voucher Explorer (checkbox selection, bulk toolbar, inline inspector editor, GST badges), Validation Centre (`Acknowledge All Open Warnings`, `Auto Round-Off Unbalanced`), AppShell progress bar with `Cancel`, and keyboard shortcuts (`/` search focus, `j`/`k` row navigation, `Cmd/Ctrl+Z` / `Cmd/Ctrl+Shift+Z` undo/redo).
 - **Release & Site (`site/`, `.github/workflows/release.yml`, `fixtures/`):**
   - Bumped workspace & desktop package version to `0.3.0`, added `SHA256SUMS.txt` publishing to `release.yml`, and added synthetic GST sample CSV `fixtures/spreadsheets/sample_gst_invoices.csv`.
+
+---
+
+## Entry 4 — Release `v0.6.0`: Inventory, Bank Statements & Platform Presets (2026-12-16)
+
+- **Inventory & Allocations (`accounting`, `mapping`, `normalization`, `grouping`, `validation`, `tally-xml`):**
+  - Extended `InventoryLine` with `discount_percent`, `batch_name`, `mfg_date`, `expiry_date`, and `ledger_name` plus `BillCreditPeriod` and `RunningBalance` target fields.
+  - Added inventory discount range validation (`0..=100%`), discounted `qty × rate` line verification, manufacturing/expiry chronology checks, and `MasterKind::StockItem` catalog existence warnings.
+  - Updated Tally XML serialization to emit `<BILLCREDITPERIOD>`, `<ISINVOICE>Yes</ISINVOICE>`, and full `<ALLINVENTORYENTRIES.LIST>` blocks with `<BATCHALLOCATIONS.LIST>` and `<ACCOUNTINGALLOCATIONS.LIST>`.
+- **Bank Statement Engine & Platform Presets (`crates/mapping/src/bank.rs`, `crates/mapping/src/presets.rs`):**
+  - Added exact decimal running-balance drift verification (`verify_bank_running_balances`) and deterministic priority/direction-filtered narration classification rules (`evaluate_narration_rules` with Contains/StartsWith/safe Regex).
+  - Added 10 curated built-in presets (HDFC, ICICI, SBI, Axis, Kotak, Amazon India, Flipkart, Razorpay, Shopify, Zoho Books) with header alias scoring (`match_presets_against_headers`) and `.opentally-template.json` portable package import/export (`schema_version = "1.0"`).
+- **Desktop IPC, UI & Fixtures (`apps/desktop/`, `fixtures/`):**
+  - Added Tauri commands (`presets_list`, `template_export_portable`, `template_import_portable`, `bank_apply_narration_rules`, `bank_verify_running_balance`), extended Mapping Studio with Preset Picker + portable template import/export + running-balance checker, and added Bank Narration Rules + Inventory/Bill/Cost-Centre views to Voucher Explorer.
+  - Added `fixtures/spreadsheets/sample_bank_hdfc.csv` and `fixtures/spreadsheets/sample_inventory_invoice.csv`.

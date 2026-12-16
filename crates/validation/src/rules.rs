@@ -221,6 +221,33 @@ pub fn run_master_existence_rules(
             }
         }
     }
+
+    for (idx, item) in v.inventory_lines.iter().enumerate() {
+        let item_name = item.stock_item_name.trim();
+        if item_name.is_empty() {
+            continue;
+        }
+        if matches!(
+            match_master_name(MasterKind::StockItem, item_name, &ctx.masters),
+            MatchOutcome::Missing
+        ) {
+            issues.push(ValidationIssue::new(
+                "VAL_MASTER_STOCK_ITEM_MISSING",
+                Severity::Warning,
+                format!("Stock Item '{item_name}' does not exist in company master catalog"),
+                "rule.master.stock_item_existence",
+                RULE_VER,
+                Some(v.id),
+                row_id,
+                cell_ref.clone(),
+                format!("inventory_lines[{idx}].stock_item_name"),
+                Some(
+                    "Fetch Stock Items from Tally or add to Master CSV before Item Invoice import"
+                        .to_owned(),
+                ),
+            ));
+        }
+    }
 }
 
 pub fn run_voucher_specific_rules(
@@ -460,6 +487,45 @@ pub fn run_gst_and_inventory_rules(v: &CanonicalVoucher, issues: &mut Vec<Valida
     }
 
     for (idx, item) in v.inventory_lines.iter().enumerate() {
+        if let (Some(mfg), Some(exp)) = (item.mfg_date, item.expiry_date) {
+            if exp < mfg {
+                issues.push(ValidationIssue::new(
+                    "VAL_INV_EXPIRY_BEFORE_MFG",
+                    Severity::Error,
+                    format!(
+                        "Inventory item '{}' expiry date ({}) precedes manufacturing date ({})",
+                        item.stock_item_name, exp, mfg
+                    ),
+                    "rule.inventory.expiry_date",
+                    RULE_VER,
+                    Some(v.id),
+                    row_id,
+                    cell_ref.clone(),
+                    format!("inventory_lines[{idx}].expiry_date"),
+                    None,
+                ));
+            }
+        }
+
+        let disc = item.discount_percent.unwrap_or(rust_decimal::Decimal::ZERO);
+        if disc.is_sign_negative() || disc > rust_decimal::Decimal::new(100, 0) {
+            issues.push(ValidationIssue::new(
+                "VAL_INV_INVALID_DISCOUNT",
+                Severity::Error,
+                format!(
+                    "Inventory item '{}' discount ({}%) must be between 0% and 100%",
+                    item.stock_item_name, disc
+                ),
+                "rule.inventory.discount_range",
+                RULE_VER,
+                Some(v.id),
+                row_id,
+                cell_ref.clone(),
+                format!("inventory_lines[{idx}].discount_percent"),
+                None,
+            ));
+        }
+
         if item.quantity.is_sign_negative() || item.quantity.is_zero() {
             issues.push(ValidationIssue::new(
                 "VAL_INV_NON_POSITIVE_QTY",
@@ -476,33 +542,43 @@ pub fn run_gst_and_inventory_rules(v: &CanonicalVoucher, issues: &mut Vec<Valida
                 format!("inventory_lines[{idx}].quantity"),
                 None,
             ));
-        } else if let Ok(expected) = item
+        } else if let Ok(gross) = item
             .rate
             .checked_mul_decimal(item.quantity, common::RoundingPolicy::HalfAwayFromZero)
         {
-            let diff = expected
-                .checked_sub(&item.amount)
-                .map(|d| d.amount().abs())
-                .unwrap_or_default();
-            // Allow <= 0.01 rounding tolerance only as Info/Warning if exact differs
-            if !item.amount.is_zero() && diff > rust_decimal::Decimal::new(1, 2) {
-                issues.push(ValidationIssue::new(
-                    "VAL_INV_QTY_RATE_MISMATCH",
-                    Severity::Error,
-                    format!(
-                        "Inventory item '{}': qty × rate ({}) != line amount ({})",
-                        item.stock_item_name,
-                        expected.to_canonical_string(),
-                        item.amount.to_canonical_string()
-                    ),
-                    "rule.inventory.qty_times_rate",
-                    RULE_VER,
-                    Some(v.id),
-                    row_id,
-                    cell_ref.clone(),
-                    format!("inventory_lines[{idx}].amount"),
-                    None,
-                ));
+            let factor = (rust_decimal::Decimal::new(100, 0)
+                - disc.clamp(
+                    rust_decimal::Decimal::ZERO,
+                    rust_decimal::Decimal::new(100, 0),
+                ))
+                / rust_decimal::Decimal::new(100, 0);
+            if let Ok(expected) =
+                gross.checked_mul_decimal(factor, common::RoundingPolicy::HalfAwayFromZero)
+            {
+                let diff = expected
+                    .checked_sub(&item.amount)
+                    .map(|d| d.amount().abs())
+                    .unwrap_or_default();
+                // Allow <= 0.01 rounding tolerance only as Info/Warning if exact differs
+                if !item.amount.is_zero() && diff > rust_decimal::Decimal::new(1, 2) {
+                    issues.push(ValidationIssue::new(
+                        "VAL_INV_QTY_RATE_MISMATCH",
+                        Severity::Error,
+                        format!(
+                            "Inventory item '{}': qty × rate after discount ({}) != line amount ({})",
+                            item.stock_item_name,
+                            expected.to_canonical_string(),
+                            item.amount.to_canonical_string()
+                        ),
+                        "rule.inventory.qty_times_rate",
+                        RULE_VER,
+                        Some(v.id),
+                        row_id,
+                        cell_ref.clone(),
+                        format!("inventory_lines[{idx}].amount"),
+                        None,
+                    ));
+                }
             }
         }
     }

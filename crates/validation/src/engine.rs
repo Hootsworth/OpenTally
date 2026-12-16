@@ -300,4 +300,69 @@ mod tests {
             .iter()
             .any(|i| i.code == "VAL_GST_POS_STATE_MISMATCH"));
     }
+
+    #[test]
+    fn validates_discounted_inventory_expiry_and_stock_master() {
+        let co = CompanyId::new();
+        let d = NaiveDate::from_ymd_opt(2026, 6, 1).unwrap();
+        let mut v = balanced_sales_voucher(co, d, "Acme", "INV-ITEM-1");
+        let cur = CurrencyCode::inr();
+        // 2 * 1000 * (1 - 10%) = 1800 -> valid discount math, but invalid expiry & missing stock master
+        v.inventory_lines.push(accounting::InventoryLine {
+            stock_item_name: "Laptop Pro".to_owned(),
+            godown_name: Some("Main Warehouse".to_owned()),
+            unit_name: "Nos".to_owned(),
+            quantity: rust_decimal::Decimal::new(2, 0),
+            rate: Money::parse_decimal_str("1000.00", cur.clone()).unwrap(),
+            amount: Money::parse_decimal_str("1800.00", cur.clone()).unwrap(),
+            discount_percent: Some(rust_decimal::Decimal::new(10, 0)),
+            batch_name: Some("B-01".to_owned()),
+            mfg_date: Some(NaiveDate::from_ymd_opt(2026, 6, 10).unwrap()),
+            expiry_date: Some(NaiveDate::from_ymd_opt(2026, 5, 1).unwrap()),
+            ledger_name: Some("Sales A/c".to_owned()),
+        });
+        let ctx = ValidationContext {
+            target_company_name: "Test Co".to_owned(),
+            masters: vec![
+                MasterEntity {
+                    id: MasterId::new(),
+                    company_id: co,
+                    kind: MasterKind::Ledger,
+                    name: "Acme".to_owned(),
+                    parent_name: Some("Sundry Debtors".to_owned()),
+                    source: MasterSource::TallySnapshot,
+                },
+                MasterEntity {
+                    id: MasterId::new(),
+                    company_id: co,
+                    kind: MasterKind::Ledger,
+                    name: "Sales A/c".to_owned(),
+                    parent_name: Some("Sales Accounts".to_owned()),
+                    source: MasterSource::TallySnapshot,
+                },
+            ],
+            ..Default::default()
+        };
+
+        let rep = validate_vouchers(&[v.clone()], &ctx);
+        assert!(rep
+            .issues
+            .iter()
+            .any(|i| i.code == "VAL_INV_EXPIRY_BEFORE_MFG"));
+        assert!(rep
+            .issues
+            .iter()
+            .any(|i| i.code == "VAL_MASTER_STOCK_ITEM_MISSING"));
+        assert!(!rep
+            .issues
+            .iter()
+            .any(|i| i.code == "VAL_INV_QTY_RATE_MISMATCH"));
+
+        v.inventory_lines[0].discount_percent = Some(rust_decimal::Decimal::new(120, 0));
+        let rep2 = validate_vouchers(&[v], &ctx);
+        assert!(rep2
+            .issues
+            .iter()
+            .any(|i| i.code == "VAL_INV_INVALID_DISCOUNT"));
+    }
 }

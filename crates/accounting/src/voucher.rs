@@ -158,6 +158,16 @@ pub struct InventoryLine {
     pub quantity: Decimal,
     pub rate: Money,
     pub amount: Money,
+    #[serde(default, with = "rust_decimal::serde::str_option")]
+    pub discount_percent: Option<Decimal>,
+    #[serde(default)]
+    pub batch_name: Option<String>,
+    #[serde(default)]
+    pub mfg_date: Option<NaiveDate>,
+    #[serde(default)]
+    pub expiry_date: Option<NaiveDate>,
+    #[serde(default)]
+    pub ledger_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

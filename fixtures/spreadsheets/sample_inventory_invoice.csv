@@ -1,0 +1,3 @@
+VoucherType,VoucherDate,VoucherNumber,PartyLedger,LedgerName,DebitAmount,CreditAmount,BillName,BillType,BillCreditPeriod,CostCategory,CostCentre,StockItemName,GodownName,UnitName,Quantity,Rate,DiscountPercent,BatchName,MfgDate,ExpiryDate,Narration
+Sales,15/06/2026,INV-ITEM-101,Beta Retail Pvt Ltd,Beta Retail Pvt Ltd,1800.00,,INV-ITEM-101,New Ref,30 Days,,,,,,,,,,,,Hardware item sale with 10% discount
+Sales,15/06/2026,INV-ITEM-101,Beta Retail Pvt Ltd,Hardware Sales,,1800.00,,,,Branches,Mumbai West,USB-C Dock,Bhiwandi Hub,Nos,2,1000.00,10,BATCH-2606,01/06/2026,01/06/2028,Hardware item sale with 10% discount

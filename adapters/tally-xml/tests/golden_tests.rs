@@ -189,3 +189,86 @@ fn serializes_gst_credit_note_fields_and_translates_line_errors() {
     assert_eq!(translated[1].category, "DateOutOfPeriod");
     assert_eq!(translated[2].category, "UnbalancedVoucher");
 }
+
+#[test]
+fn serializes_item_invoice_bill_allocations_and_cost_centres() {
+    let cur = CurrencyCode::inr();
+    let v = CanonicalVoucher {
+        id: VoucherId::new(),
+        company_id: CompanyId::new(),
+        voucher_type: VoucherType::Sales,
+        voucher_number: "ITEM-01".to_owned(),
+        reference: "PO-77".to_owned(),
+        voucher_date: NaiveDate::from_ymd_opt(2026, 6, 15).unwrap(),
+        party_ledger: Some(LedgerReference::unresolved("Beta Retail")),
+        narration: "Item invoice with discount and batch".to_owned(),
+        currency: cur.clone(),
+        entries: vec![
+            VoucherEntry {
+                id: VoucherEntryId::new(),
+                ledger: LedgerReference::unresolved("Beta Retail"),
+                direction: EntryDirection::Debit,
+                amount: Money::parse_decimal_str("1800.00", cur.clone()).unwrap(),
+                is_party_line: true,
+                bill_allocations: vec![accounting::BillAllocation {
+                    bill_type: accounting::BillRefType::NewRef,
+                    bill_name: "ITEM-01".to_owned(),
+                    amount: Money::parse_decimal_str("1800.00", cur.clone()).unwrap(),
+                    credit_period: Some("30 Days".to_owned()),
+                }],
+                cost_centre_allocations: vec![],
+                source_row_ids: vec![],
+            },
+            VoucherEntry {
+                id: VoucherEntryId::new(),
+                ledger: LedgerReference::unresolved("Hardware Sales"),
+                direction: EntryDirection::Credit,
+                amount: Money::parse_decimal_str("1800.00", cur.clone()).unwrap(),
+                is_party_line: false,
+                bill_allocations: vec![],
+                cost_centre_allocations: vec![accounting::CostCentreAllocation {
+                    category_name: "Branches".to_owned(),
+                    cost_centre_name: "Mumbai West".to_owned(),
+                    amount: Money::parse_decimal_str("1800.00", cur.clone()).unwrap(),
+                }],
+                source_row_ids: vec![],
+            },
+        ],
+        tax_details: vec![],
+        inventory_lines: vec![accounting::InventoryLine {
+            stock_item_name: "USB-C Dock".to_owned(),
+            godown_name: Some("Bhiwandi Hub".to_owned()),
+            unit_name: "Nos".to_owned(),
+            quantity: rust_decimal::Decimal::new(2, 0),
+            rate: Money::parse_decimal_str("1000.00", cur.clone()).unwrap(),
+            amount: Money::parse_decimal_str("1800.00", cur).unwrap(),
+            discount_percent: Some(rust_decimal::Decimal::new(10, 0)),
+            batch_name: Some("BATCH-2606".to_owned()),
+            mfg_date: Some(NaiveDate::from_ymd_opt(2026, 6, 1).unwrap()),
+            expiry_date: Some(NaiveDate::from_ymd_opt(2028, 6, 1).unwrap()),
+            ledger_name: Some("Hardware Sales".to_owned()),
+        }],
+        provenance: VoucherProvenance {
+            import_job_id: ImportJobId::new(),
+            worksheet_name: "Sheet1".to_owned(),
+            source_row_ids: vec![],
+            row_numbers: vec![2],
+            cell_refs: vec![],
+        },
+        grouping_key: "ITEM-01".to_owned(),
+        grouping_explanation: "Exact".to_owned(),
+        validation_state: Default::default(),
+        posting_state: Default::default(),
+    };
+
+    let xml = serialize_vouchers_xml("Acme Traders", &[v]).unwrap();
+    validate_well_formed_xml(&xml).unwrap();
+    assert!(xml.contains("<ISINVOICE>Yes</ISINVOICE>"));
+    assert!(xml.contains("<BILLCREDITPERIOD>30 Days</BILLCREDITPERIOD>"));
+    assert!(xml.contains("<COSTCENTREALLOCATIONS.LIST>"));
+    assert!(xml.contains("<ALLINVENTORYENTRIES.LIST>"));
+    assert!(xml.contains("<DISCOUNT>10</DISCOUNT>"));
+    assert!(xml.contains("<GODOWNNAME>Bhiwandi Hub</GODOWNNAME>"));
+    assert!(xml.contains("<BATCHNAME>BATCH-2606</BATCHNAME>"));
+    assert!(xml.contains("<EXPIRYPERIOD>20280601</EXPIRYPERIOD>"));
+}

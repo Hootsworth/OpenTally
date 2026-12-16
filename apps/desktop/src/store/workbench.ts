@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { api } from "../api/tauri";
+import { api, isTauriRuntime } from "../api/tauri";
 import type {
   AuditEventDto,
   BatchDto,
@@ -11,9 +11,12 @@ import type {
   MappingTemplateDto,
   MasterDto,
   MasterMatchSuggestionDto,
+  NarrationRuleDto,
   PostingChunkDto,
+  PresetMatchDto,
   ProgressEventDto,
   ReconciliationDto,
+  RunningBalanceDiscrepancyDto,
   SourceFileInspectionDto,
   SourceRowDto,
   TallyConnectionDto,
@@ -22,6 +25,53 @@ import type {
   VoucherInlineEditInputDto,
   WorkspaceDto,
 } from "../types/ipc";
+
+const DEFAULT_STARTER_BANK_RULES: NarrationRuleDto[] = [
+  {
+    id: "bank-atm-cash",
+    name: "ATM / Cash Withdrawal",
+    priority: 10,
+    match_kind: "Regex",
+    pattern: "\\b(atm|nwd|atw|cash wdl)\\b",
+    direction_filter: "Debit",
+    target_voucher_type: "Contra",
+    target_ledger: "Cash",
+    enabled: true,
+  },
+  {
+    id: "bank-charges",
+    name: "Bank & SMS Charges",
+    priority: 20,
+    match_kind: "Regex",
+    pattern: "(bank charge|sms alert|service chg|annual fee|debit card fee)",
+    direction_filter: "Debit",
+    target_voucher_type: "Payment",
+    target_ledger: "Bank Charges",
+    enabled: true,
+  },
+  {
+    id: "bank-interest",
+    name: "Bank Interest Credit",
+    priority: 30,
+    match_kind: "Contains",
+    pattern: "INT.PD",
+    direction_filter: "Credit",
+    target_voucher_type: "Receipt",
+    target_ledger: "Interest Received",
+    enabled: true,
+  },
+  {
+    id: "bank-gst-tax",
+    name: "GST / Statutory Tax Challan",
+    priority: 40,
+    match_kind: "Regex",
+    pattern: "\\b(gst|cbic|tin|income tax|challan|tds)\\b",
+    direction_filter: "Debit",
+    target_voucher_type: "Payment",
+    target_ledger: "Duties & Taxes",
+    enabled: true,
+  },
+];
 
 export type ScreenId =
   | "dashboard"
@@ -61,6 +111,9 @@ interface WorkbenchState {
 
   templates: MappingTemplateDto[];
   activeMappingVersionId: string | null;
+  presets: PresetMatchDto[];
+  narrationRules: NarrationRuleDto[];
+  balanceDiscrepancies: RunningBalanceDiscrepancyDto[];
 
   vouchers: VoucherDto[];
   selectedVoucherId: string | null;
@@ -118,6 +171,24 @@ interface WorkbenchState {
       default_value?: string | null;
       required: boolean;
     }>;
+  }) => Promise<void>;
+
+  loadPresets: (headers: string[] | null) => Promise<void>;
+  setNarrationRules: (rules: NarrationRuleDto[]) => void;
+  applyBankNarrationRules: (bankLedgerName: string) => Promise<void>;
+  verifyBankRunningBalance: (
+    debitCol: number | null,
+    creditCol: number | null,
+    balanceCol: number,
+    numberLocale: string
+  ) => Promise<void>;
+  importPortableTemplate: (filePath: string) => Promise<string | null>;
+  exportPortableTemplate: (input: {
+    name: string;
+    description: string;
+    category: string;
+    specJson: string;
+    destPath: string;
   }) => Promise<void>;
 
   splitVoucher: (voucherId: string, splitRowIds: string[]) => Promise<void>;
@@ -182,6 +253,9 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
 
   templates: [],
   activeMappingVersionId: null,
+  presets: [],
+  narrationRules: DEFAULT_STARTER_BANK_RULES,
+  balanceDiscrepancies: [],
 
   vouchers: [],
   selectedVoucherId: null,
@@ -401,6 +475,98 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
       if (activeCompanyId) {
         await get().analyzeMasters();
       }
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  loadPresets: async (headers) => {
+    if (!isTauriRuntime()) return;
+    try {
+      const presets = await api.presetsList(headers);
+      set({ presets });
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  setNarrationRules: (narrationRules) => set({ narrationRules }),
+
+  applyBankNarrationRules: async (bankLedgerName) => {
+    const wsId = get().activeWorkspaceId;
+    const jobId = get().ingestionResult?.import_job_id;
+    const rules = get().narrationRules;
+    if (!wsId || !jobId) return;
+    set({ busy: true, error: null });
+    try {
+      const res = await api.bankApplyNarrationRules(wsId, jobId, bankLedgerName, rules);
+      set({
+        vouchers: res.vouchers,
+        issues: res.issues,
+        canUndo: res.can_undo,
+        canRedo: res.can_redo,
+        busy: false,
+        notice: `Bank narration rules updated ${res.modified_count} voucher(s)`,
+      });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  verifyBankRunningBalance: async (debitCol, creditCol, balanceCol, numberLocale) => {
+    const worksheetId = get().selectedWorksheetId;
+    if (!worksheetId) return;
+    set({ busy: true, error: null });
+    try {
+      const balanceDiscrepancies = await api.bankVerifyRunningBalance({
+        worksheetId,
+        debitCol,
+        creditCol,
+        balanceCol,
+        numberLocale,
+      });
+      set({
+        balanceDiscrepancies,
+        busy: false,
+        notice:
+          balanceDiscrepancies.length === 0
+            ? "Running bank balance verified cleanly with zero discrepancies"
+            : `Detected ${balanceDiscrepancies.length} running balance discrepancy row(s)`,
+      });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  importPortableTemplate: async (filePath) => {
+    const wsId = get().activeWorkspaceId;
+    if (!wsId) return null;
+    set({ busy: true, error: null });
+    try {
+      const res = await api.templateImportPortable(wsId, filePath);
+      const templates = await api.mappingListTemplates(wsId);
+      set({
+        templates,
+        activeMappingVersionId: res.template.version_id,
+        narrationRules: res.narration_rules.length > 0 ? res.narration_rules : get().narrationRules,
+        busy: false,
+        notice: `Imported portable template '${res.template.name}'`,
+      });
+      return res.template.spec_json;
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+      return null;
+    }
+  },
+
+  exportPortableTemplate: async (input) => {
+    set({ busy: true, error: null });
+    try {
+      const savedPath = await api.templateExportPortable({
+        ...input,
+        narrationRules: get().narrationRules,
+      });
+      set({ busy: false, notice: `Exported portable template to ${savedPath}` });
     } catch (e) {
       set({ busy: false, error: String(e) });
     }

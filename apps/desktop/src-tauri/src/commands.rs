@@ -12,8 +12,13 @@ use common::{
 };
 use file_export::{ExportFormat, ExportScope};
 use grouping::{merge_voucher_groups, split_voucher_group, GroupingStrategy};
-use ingestion::{DateLocale, NumberLocale};
-use mapping::{FieldMapping, FieldSource, MappingSpec, TargetField};
+use ingestion::{parse_decimal_value, DateLocale, NumberLocale};
+use mapping::{
+    evaluate_narration_rules, match_presets_against_headers, parse_portable_template,
+    serialize_portable_template, verify_bank_running_balances, FieldMapping, FieldSource,
+    MappingSpec, NarrationRule, PortableTemplatePackage, PresetMatch, RunningBalanceDiscrepancy,
+    TargetField,
+};
 use master_data::{
     import_masters_from_csv, match_master_name, MasterEntity, MasterKind, MasterSource,
     MatchOutcome,
@@ -161,6 +166,36 @@ pub struct MappingTemplateDto {
 }
 
 #[derive(Serialize)]
+pub struct BillAllocationDto {
+    pub bill_type: String,
+    pub bill_name: String,
+    pub amount: String,
+    pub credit_period: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct CostCentreAllocationDto {
+    pub category_name: String,
+    pub cost_centre_name: String,
+    pub amount: String,
+}
+
+#[derive(Serialize)]
+pub struct InventoryLineDto {
+    pub stock_item_name: String,
+    pub godown_name: Option<String>,
+    pub unit_name: String,
+    pub quantity: String,
+    pub rate: String,
+    pub amount: String,
+    pub discount_percent: Option<String>,
+    pub batch_name: Option<String>,
+    pub mfg_date: Option<String>,
+    pub expiry_date: Option<String>,
+    pub ledger_name: Option<String>,
+}
+
+#[derive(Serialize)]
 pub struct VoucherEntryDto {
     pub id: String,
     pub ledger_name: String,
@@ -169,6 +204,8 @@ pub struct VoucherEntryDto {
     pub currency: String,
     pub is_party_line: bool,
     pub match_status: String,
+    pub bill_allocations: Vec<BillAllocationDto>,
+    pub cost_centre_allocations: Vec<CostCentreAllocationDto>,
 }
 
 #[derive(Serialize)]
@@ -209,6 +246,14 @@ pub struct VoucherDto {
     pub cell_refs: Vec<String>,
     pub entries: Vec<VoucherEntryDto>,
     pub tax_details: Vec<TaxDetailDto>,
+    pub inventory_lines: Vec<InventoryLineDto>,
+}
+
+#[derive(Serialize)]
+pub struct ImportedPortableTemplateDto {
+    pub template: MappingTemplateDto,
+    pub category: String,
+    pub narration_rules: Vec<NarrationRule>,
 }
 
 #[derive(Deserialize)]
@@ -448,6 +493,42 @@ fn voucher_to_dto(v: &CanonicalVoucher) -> VoucherDto {
                 currency: e.amount.currency().as_str().to_owned(),
                 is_party_line: e.is_party_line,
                 match_status: format!("{:?}", e.ledger.match_status),
+                bill_allocations: e
+                    .bill_allocations
+                    .iter()
+                    .map(|b| BillAllocationDto {
+                        bill_type: b.bill_type.as_tally_str().to_owned(),
+                        bill_name: b.bill_name.clone(),
+                        amount: b.amount.to_canonical_string(),
+                        credit_period: b.credit_period.clone(),
+                    })
+                    .collect(),
+                cost_centre_allocations: e
+                    .cost_centre_allocations
+                    .iter()
+                    .map(|c| CostCentreAllocationDto {
+                        category_name: c.category_name.clone(),
+                        cost_centre_name: c.cost_centre_name.clone(),
+                        amount: c.amount.to_canonical_string(),
+                    })
+                    .collect(),
+            })
+            .collect(),
+        inventory_lines: v
+            .inventory_lines
+            .iter()
+            .map(|item| InventoryLineDto {
+                stock_item_name: item.stock_item_name.clone(),
+                godown_name: item.godown_name.clone(),
+                unit_name: item.unit_name.clone(),
+                quantity: item.quantity.to_string(),
+                rate: item.rate.to_canonical_string(),
+                amount: item.amount.to_canonical_string(),
+                discount_percent: item.discount_percent.map(|d| d.to_string()),
+                batch_name: item.batch_name.clone(),
+                mfg_date: item.mfg_date.map(|d| d.format("%Y-%m-%d").to_string()),
+                expiry_date: item.expiry_date.map(|d| d.format("%Y-%m-%d").to_string()),
+                ledger_name: item.ledger_name.clone(),
             })
             .collect(),
         tax_details: v
@@ -1547,6 +1628,236 @@ fn voucher_undo_or_redo(
         can_undo,
         can_redo,
     })
+}
+
+#[tauri::command]
+pub fn presets_list(headers: Option<Vec<String>>) -> Vec<PresetMatch> {
+    let hdrs = headers.unwrap_or_default();
+    match_presets_against_headers(&hdrs)
+}
+
+#[tauri::command]
+pub fn template_export_portable(
+    name: String,
+    description: String,
+    category: String,
+    spec_json: String,
+    narration_rules: Vec<NarrationRule>,
+    dest_path: String,
+) -> Result<String, String> {
+    let spec: MappingSpec = serde_json::from_str(&spec_json)
+        .map_err(|e| format!("[ERR_SPEC_PARSE] Invalid mapping spec JSON: {e}"))?;
+    let pkg = PortableTemplatePackage {
+        schema_version: "1.0".to_owned(),
+        name: name.trim().to_owned(),
+        description: description.trim().to_owned(),
+        category,
+        spec,
+        narration_rules,
+    };
+    let json = serialize_portable_template(&pkg).map_err(to_ipc_err)?;
+    std::fs::write(dest_path.trim(), json.as_bytes())
+        .map_err(|e| format!("[ERR_TEMPLATE_WRITE] Failed writing portable template: {e}"))?;
+    Ok(dest_path)
+}
+
+#[tauri::command]
+pub fn template_import_portable(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    file_path: String,
+) -> Result<ImportedPortableTemplateDto, String> {
+    let ws_id = parse_uuid(&workspace_id, WorkspaceId::parse)?;
+    let raw = std::fs::read_to_string(file_path.trim())
+        .map_err(|e| format!("[ERR_TEMPLATE_READ] Failed reading portable template: {e}"))?;
+    let pkg = parse_portable_template(&raw).map_err(to_ipc_err)?;
+    let spec_json = serde_json::to_string(&pkg.spec).map_err(|e| format!("[ERR_SPEC_JSON] {e}"))?;
+    let (tpl, ver) = ImportRepository::new(&state.engine.db)
+        .create_mapping_template(ws_id, &pkg.name, &pkg.description, &spec_json)
+        .map_err(to_ipc_err)?;
+    WorkspaceRepository::new(&state.engine.db)
+        .append_audit_event(
+            ws_id,
+            "mapping_template",
+            &tpl.id.to_string(),
+            "mapping.portable_imported",
+            "operator",
+            &format!("Imported portable template '{}'", tpl.name),
+            "{}",
+        )
+        .map_err(to_ipc_err)?;
+    Ok(ImportedPortableTemplateDto {
+        template: MappingTemplateDto {
+            template_id: tpl.id.to_string(),
+            version_id: ver.id.to_string(),
+            name: tpl.name,
+            version_number: ver.version_number,
+            spec_json: ver.spec_json,
+        },
+        category: pkg.category,
+        narration_rules: pkg.narration_rules,
+    })
+}
+
+#[tauri::command]
+pub fn bank_apply_narration_rules(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    import_job_id: String,
+    bank_ledger_name: String,
+    rules: Vec<NarrationRule>,
+) -> Result<VoucherMutationResultDto, String> {
+    let ws_id = parse_uuid(&workspace_id, WorkspaceId::parse)?;
+    let job_id = parse_uuid(&import_job_id, ImportJobId::parse)?;
+    let bank_trimmed = bank_ledger_name.trim();
+    if bank_trimmed.is_empty() {
+        return Err("[ERR_BANK_LEDGER] Bank ledger name is required".to_owned());
+    }
+
+    let imp_repo = ImportRepository::new(&state.engine.db);
+    let job = imp_repo
+        .get_import_job(job_id)
+        .map_err(to_ipc_err)?
+        .ok_or_else(|| "[ERR_JOB_NOT_FOUND] Import job not found".to_owned())?;
+
+    let mut vouchers = load_job_vouchers(&state, job_id)?;
+    let before = vouchers.clone();
+    let mut modified_count = 0usize;
+
+    for v in &mut vouchers {
+        if v.posting_state != PostingState::Unposted || v.entries.is_empty() {
+            continue;
+        }
+        // Determine whether transaction is a bank withdrawal (Debit non-bank leg / Credit bank) or deposit
+        let first_dir = v.entries[0].direction;
+        let is_debit_outflow = if v.entries.len() == 1 {
+            first_dir == EntryDirection::Debit
+        } else {
+            v.entries.iter().any(|e| {
+                !e.ledger.ledger_name.eq_ignore_ascii_case(bank_trimmed)
+                    && e.direction == EntryDirection::Debit
+            })
+        };
+
+        let Some(matched) = evaluate_narration_rules(&v.narration, is_debit_outflow, &rules) else {
+            continue;
+        };
+
+        if let Some(parsed_vtype) = VoucherType::parse(&matched.voucher_type) {
+            v.voucher_type = parsed_vtype;
+        }
+        if v.entries.len() == 1 {
+            let amt = v.entries[0].amount.clone();
+            let counterparty_dir = v.entries[0].direction;
+            v.entries[0].ledger = LedgerReference::unresolved(&matched.ledger_name);
+            v.entries[0].is_party_line = true;
+            v.entries.push(VoucherEntry {
+                id: VoucherEntryId::new(),
+                ledger: LedgerReference::unresolved(bank_trimmed),
+                direction: counterparty_dir.opposite(),
+                amount: amt,
+                is_party_line: false,
+                bill_allocations: Vec::new(),
+                cost_centre_allocations: Vec::new(),
+                source_row_ids: v.provenance.source_row_ids.clone(),
+            });
+        } else {
+            for e in &mut v.entries {
+                if !e.ledger.ledger_name.eq_ignore_ascii_case(bank_trimmed) {
+                    e.ledger = LedgerReference::unresolved(&matched.ledger_name);
+                }
+            }
+        }
+        v.party_ledger = Some(LedgerReference::unresolved(&matched.ledger_name));
+        v.grouping_explanation = format!(
+            "{} | NarrationRule({})",
+            v.grouping_explanation, matched.rule_name
+        );
+        v.validation_state = ValidationState::Pending;
+        modified_count += 1;
+    }
+
+    if modified_count > 0 {
+        push_undo_snapshot(&state, job_id, before);
+        let ctx = build_val_ctx(&state, job.company_id)?;
+        persist_revalidated_vouchers(&state, job_id, &mut vouchers, &ctx)?;
+        WorkspaceRepository::new(&state.engine.db)
+            .append_audit_event(
+                ws_id,
+                "voucher_batch",
+                &job_id.to_string(),
+                "bank.narration_rules_applied",
+                "operator",
+                &format!("Applied narration rules to {modified_count} voucher(s)"),
+                "{}",
+            )
+            .map_err(to_ipc_err)?;
+    }
+
+    let issues = db_issues_to_dto(
+        imp_repo
+            .list_validation_issues(job_id)
+            .map_err(to_ipc_err)?,
+    );
+    let (can_undo, can_redo) = undo_flags(&state, job_id);
+    Ok(VoucherMutationResultDto {
+        vouchers: vouchers.iter().map(voucher_to_dto).collect(),
+        issues,
+        modified_count,
+        can_undo,
+        can_redo,
+    })
+}
+
+#[tauri::command]
+pub fn bank_verify_running_balance(
+    state: State<'_, AppState>,
+    worksheet_id: String,
+    debit_col: Option<usize>,
+    credit_col: Option<usize>,
+    balance_col: usize,
+    number_locale: String,
+) -> Result<Vec<RunningBalanceDiscrepancy>, String> {
+    let sh_id = parse_uuid(&worksheet_id, WorksheetId::parse)?;
+    let n_loc = if number_locale == "CommaDecimal" {
+        NumberLocale::CommaDecimal
+    } else {
+        NumberLocale::DotDecimal
+    };
+
+    let imp_repo = ImportRepository::new(&state.engine.db);
+    let mut rows_input = Vec::new();
+    let mut offset = 0usize;
+    loop {
+        let page = imp_repo
+            .list_source_rows(sh_id, offset, 2000)
+            .map_err(to_ipc_err)?;
+        if page.is_empty() {
+            break;
+        }
+        offset += page.len();
+        for r in page {
+            if r.status != "Data" {
+                continue;
+            }
+            let cells: Vec<ingestion::CellValue> =
+                serde_json::from_str(&r.cells_json).unwrap_or_default();
+            let parse_col = |col: Option<usize>| -> Option<Decimal> {
+                let raw = col
+                    .and_then(|idx| cells.get(idx))
+                    .and_then(|c| c.as_display_string())?;
+                parse_decimal_value(&raw, n_loc).ok()
+            };
+            rows_input.push((
+                r.row_number,
+                parse_col(debit_col),
+                parse_col(credit_col),
+                parse_col(Some(balance_col)),
+            ));
+        }
+    }
+
+    Ok(verify_bank_running_balances(&rows_input))
 }
 
 #[tauri::command]

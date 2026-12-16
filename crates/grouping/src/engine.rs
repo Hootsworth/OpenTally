@@ -254,7 +254,10 @@ fn build_voucher_from_rows(
                     bill_type,
                     bill_name: bill_name.to_owned(),
                     amount: amt_money.clone(),
-                    credit_period: None,
+                    credit_period: rec
+                        .get(TargetField::BillCreditPeriod)
+                        .map(|s| s.trim().to_owned())
+                        .filter(|s| !s.is_empty()),
                 });
             }
 
@@ -355,6 +358,15 @@ fn build_voucher_from_rows(
                     .get(TargetField::Amount)
                     .and_then(|a| Money::parse_decimal_str(a, currency.clone()).ok())
                     .unwrap_or_else(|| Money::zero(currency.clone()));
+                let disc = rec
+                    .get(TargetField::DiscountPercent)
+                    .and_then(|s| Decimal::from_str(s.trim()).ok());
+                let mfg = rec
+                    .get(TargetField::MfgDate)
+                    .and_then(|s| NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d").ok());
+                let exp = rec
+                    .get(TargetField::ExpiryDate)
+                    .and_then(|s| NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d").ok());
                 inventory_lines.push(InventoryLine {
                     stock_item_name: item.to_owned(),
                     godown_name: rec.get(TargetField::GodownName).map(ToOwned::to_owned),
@@ -362,6 +374,17 @@ fn build_voucher_from_rows(
                     quantity: qty,
                     rate,
                     amount: line_amt,
+                    discount_percent: disc,
+                    batch_name: rec
+                        .get(TargetField::BatchName)
+                        .map(|s| s.trim().to_owned())
+                        .filter(|s| !s.is_empty()),
+                    mfg_date: mfg,
+                    expiry_date: exp,
+                    ledger_name: rec
+                        .get(TargetField::LedgerName)
+                        .map(|s| s.trim().to_owned())
+                        .filter(|s| !s.is_empty()),
                 });
             }
         }

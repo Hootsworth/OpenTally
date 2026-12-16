@@ -8,12 +8,16 @@ import type {
   ConnectionTestDto,
   ExportResultDto,
   FieldMappingInputDto,
+  ImportedPortableTemplateDto,
   IngestionResultDto,
   MappingTemplateDto,
   MasterDto,
   MasterMatchSuggestionDto,
+  NarrationRuleDto,
   PostingChunkDto,
+  PresetMatchDto,
   ReconciliationDto,
+  RunningBalanceDiscrepancyDto,
   SourceFileInspectionDto,
   SourceRowDto,
   TallyConnectionDto,
@@ -91,6 +95,37 @@ export const api = {
   }) => callBackend<MappingTemplateDto>("mapping_save_template", input),
   mappingListTemplates: (workspaceId: string) =>
     callBackend<MappingTemplateDto[]>("mapping_list_templates", { workspaceId }),
+  presetsList: (headers: string[] | null) =>
+    callBackend<PresetMatchDto[]>("presets_list", { headers }),
+  templateExportPortable: (input: {
+    name: string;
+    description: string;
+    category: string;
+    specJson: string;
+    narrationRules: NarrationRuleDto[];
+    destPath: string;
+  }) => callBackend<string>("template_export_portable", input),
+  templateImportPortable: (workspaceId: string, filePath: string) =>
+    callBackend<ImportedPortableTemplateDto>("template_import_portable", { workspaceId, filePath }),
+  bankApplyNarrationRules: (
+    workspaceId: string,
+    importJobId: string,
+    bankLedgerName: string,
+    rules: NarrationRuleDto[]
+  ) =>
+    callBackend<VoucherMutationResultDto>("bank_apply_narration_rules", {
+      workspaceId,
+      importJobId,
+      bankLedgerName,
+      rules,
+    }),
+  bankVerifyRunningBalance: (input: {
+    worksheetId: string;
+    debitCol: number | null;
+    creditCol: number | null;
+    balanceCol: number;
+    numberLocale: string;
+  }) => callBackend<RunningBalanceDiscrepancyDto[]>("bank_verify_running_balance", input),
 
   // Pipeline: Normalize -> Group -> Validate
   importRunPipeline: (input: {

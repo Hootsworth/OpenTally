@@ -250,11 +250,12 @@ fn validate_target_format(
     spec: &MappingSpec,
 ) -> std::result::Result<String, (String, String)> {
     match target {
-        TargetField::VoucherDate | TargetField::OriginalInvoiceDate => {
-            parse_date_value(raw, spec.date_locale)
-                .map(|d| d.format("%Y-%m-%d").to_string())
-                .map_err(|e| (e.code().to_owned(), e.message().to_owned()))
-        }
+        TargetField::VoucherDate
+        | TargetField::OriginalInvoiceDate
+        | TargetField::MfgDate
+        | TargetField::ExpiryDate => parse_date_value(raw, spec.date_locale)
+            .map(|d| d.format("%Y-%m-%d").to_string())
+            .map_err(|e| (e.code().to_owned(), e.message().to_owned())),
         TargetField::PartyGstin => Ok(raw.trim().to_ascii_uppercase()),
         TargetField::ReverseCharge => match raw.trim().to_ascii_lowercase().as_str() {
             "yes" | "y" | "true" | "1" => Ok("true".to_owned()),
@@ -275,7 +276,9 @@ fn validate_target_format(
         | TargetField::IgstAmount
         | TargetField::CessAmount
         | TargetField::Quantity
-        | TargetField::Rate => parse_decimal_value(raw, spec.number_locale)
+        | TargetField::Rate
+        | TargetField::DiscountPercent
+        | TargetField::RunningBalance => parse_decimal_value(raw, spec.number_locale)
             .map(|d| d.to_string())
             .map_err(|e| (e.code().to_owned(), e.message().to_owned())),
         _ => Ok(raw.trim().to_owned()),

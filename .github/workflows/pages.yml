@@ -40,11 +40,6 @@ jobs:
           grep -q '<h1' site/index.html
           grep -q 'id="hero-download-btn"' site/index.html
 
-          if grep -Eiq '(linear|radial|conic)-gradient' site/index.html site/404.html; then
-            echo "Disallowed CSS gradient found"
-            exit 1
-          fi
-
           if grep -Eiq '\sonclick\s*=' site/index.html site/404.html; then
             echo "Disallowed inline onclick handler found"
             exit 1

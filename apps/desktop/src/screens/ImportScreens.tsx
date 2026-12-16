@@ -1,11 +1,11 @@
-import React, { useMemo, useState } from "react";
-import { open } from "@tauri-apps/plugin-dialog";
+import React, { useEffect, useMemo, useState } from "react";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import type { ColumnDef } from "@tanstack/react-table";
-import { FileUp, Play, Save } from "lucide-react";
+import { FileUp, Play, Save, Sparkles, Upload } from "lucide-react";
 import { isTauriRuntime } from "../api/tauri";
 import { VirtualTable } from "../components/VirtualTable";
 import { useWorkbench } from "../store/workbench";
-import type { SourceRowDto } from "../types/ipc";
+import type { PresetMatchDto, SourceRowDto } from "../types/ipc";
 
 const TARGET_FIELDS = [
   "VoucherType",
@@ -21,7 +21,9 @@ const TARGET_FIELDS = [
   "Narration",
   "BillName",
   "BillType",
+  "BillCreditPeriod",
   "CostCentre",
+  "CostCategory",
   "TaxableAmount",
   "CgstAmount",
   "SgstAmount",
@@ -33,6 +35,16 @@ const TARGET_FIELDS = [
   "ReverseCharge",
   "OriginalInvoiceNumber",
   "OriginalInvoiceDate",
+  "StockItemName",
+  "UnitName",
+  "Quantity",
+  "Rate",
+  "DiscountPercent",
+  "BatchName",
+  "MfgDate",
+  "ExpiryDate",
+  "GodownName",
+  "RunningBalance",
 ];
 
 export const ImportStudioScreen: React.FC = () => {
@@ -236,7 +248,15 @@ export const MappingScreen: React.FC = () => {
   const {
     inspection,
     selectedWorksheetId,
+    headerRow1based,
     templates,
+    presets,
+    balanceDiscrepancies,
+    loadPresets,
+    setNarrationRules,
+    verifyBankRunningBalance,
+    importPortableTemplate,
+    exportPortableTemplate,
     saveAndRunMapping,
     setScreen,
     busy,
@@ -251,6 +271,81 @@ export const MappingScreen: React.FC = () => {
   const [defaultVoucherType, setDefaultVoucherType] = useState("Sales");
   const [groupingStrategy, setGroupingStrategy] = useState("CompositeKey");
   const [colMap, setColMap] = useState<Record<number, string>>({});
+  const [selectedPresetId, setSelectedPresetId] = useState<string>("");
+
+  useEffect(() => {
+    void loadPresets(headers.length > 0 ? headers : null);
+  }, [headers, loadPresets]);
+
+  const applyPresetMatch = (m: PresetMatchDto) => {
+    setTemplateName(m.preset.name);
+    setDateLocale(m.preset.date_locale);
+    setNumberLocale(m.preset.number_locale);
+    if (m.preset.default_voucher_type) setDefaultVoucherType(m.preset.default_voucher_type);
+    setGroupingStrategy(m.preset.grouping_strategy);
+    const next: Record<number, string> = {};
+    for (const [colIdx, target] of m.matched_columns) {
+      next[colIdx] = target;
+    }
+    setColMap(next);
+    if (m.preset.narration_rules.length > 0) {
+      setNarrationRules(m.preset.narration_rules);
+    }
+  };
+
+  const handleImportPortable = async () => {
+    if (!isTauriRuntime()) return;
+    const picked = await open({
+      multiple: false,
+      filters: [{ name: "openTally Template", extensions: ["json"] }],
+    });
+    if (typeof picked === "string") {
+      const specJson = await importPortableTemplate(picked);
+      if (specJson) applyTemplateJson(specJson);
+    }
+  };
+
+  const handleExportPortable = async () => {
+    if (!isTauriRuntime()) return;
+    const dest = await save({
+      defaultPath: `${templateName.toLowerCase().replace(/\s+/g, "-")}.opentally-template.json`,
+      filters: [{ name: "openTally Template", extensions: ["json"] }],
+    });
+    if (typeof dest === "string") {
+      const fieldMappings = Object.entries(colMap)
+        .filter(([, target]) => Boolean(target))
+        .map(([idxStr, target]) => ({
+          target,
+          source: { Column: { col_index: Number(idxStr), col_name: headers[Number(idxStr)] ?? `Col_${Number(idxStr) + 1}` } },
+          transforms: [],
+          default_value: null,
+          required: ["VoucherDate", "LedgerName"].includes(target),
+        }));
+      await exportPortableTemplate({
+        name: templateName,
+        description: "Exported from openTally Mapping Studio",
+        category: "Custom",
+        specJson: JSON.stringify({
+          worksheet_name: sheet?.sheet_name ?? "Sheet1",
+          header_row_1based: headerRow1based,
+          headerless: headerRow1based === null,
+          date_locale: dateLocale,
+          number_locale: numberLocale,
+          default_currency: "INR",
+          default_voucher_type: defaultVoucherType || null,
+          voucher_type_rules: [],
+          field_mappings: fieldMappings,
+          grouping_strategy: groupingStrategy,
+          grouping_keys: ["VoucherType", "VoucherDate", "PartyLedger", "VoucherNumber"],
+        }),
+        destPath: dest,
+      });
+    }
+  };
+
+  const debitCol = Object.entries(colMap).find(([, t]) => t === "DebitAmount")?.[0];
+  const creditCol = Object.entries(colMap).find(([, t]) => t === "CreditAmount")?.[0];
+  const balanceCol = Object.entries(colMap).find(([, t]) => t === "RunningBalance")?.[0];
 
   const applyTemplateJson = (specJson: string) => {
     try {
@@ -309,15 +404,94 @@ export const MappingScreen: React.FC = () => {
             Map spreadsheet columns to canonical accounting fields and save versioned templates.
           </p>
         </div>
-        <button
-          type="button"
-          className="btn-primary"
-          disabled={busy || headers.length === 0 || Object.values(colMap).filter(Boolean).length === 0}
-          onClick={() => void handleRun()}
-        >
-          <Play size={16} /> Save Template &amp; Run Pipeline
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="btn-outline-sm"
+            disabled={busy || !isTauriRuntime()}
+            onClick={() => void handleImportPortable()}
+          >
+            <Upload size={12} /> Import .opentally-template.json
+          </button>
+          <button
+            type="button"
+            className="btn-outline-sm"
+            disabled={busy || !isTauriRuntime() || Object.values(colMap).filter(Boolean).length === 0}
+            onClick={() => void handleExportPortable()}
+          >
+            <Save size={12} /> Export Template
+          </button>
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={busy || headers.length === 0 || Object.values(colMap).filter(Boolean).length === 0}
+            onClick={() => void handleRun()}
+          >
+            <Play size={16} /> Save Template &amp; Run Pipeline
+          </button>
+        </div>
       </div>
+
+      {/* Bank & Platform Presets (v0.6.0) */}
+      <div className="card-surface" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+          <span className="badge badge-plum"><Sparkles size={11} style={{ marginRight: 4 }} /> Presets</span>
+          <select
+            className="select-dropdown"
+            aria-label="Bank or platform preset"
+            value={selectedPresetId}
+            onChange={(e) => setSelectedPresetId(e.target.value)}
+          >
+            <option value="">Select Indian bank, marketplace, or billing preset…</option>
+            {presets.map((m) => (
+              <option key={m.preset.id} value={m.preset.id}>
+                [{m.preset.category}] {m.preset.name} {m.score_percent > 0 ? `(${m.score_percent}% match)` : ""}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn-continue"
+            disabled={busy || !selectedPresetId}
+            onClick={() => {
+              const found = presets.find((p) => p.preset.id === selectedPresetId);
+              if (found) applyPresetMatch(found);
+            }}
+          >
+            Apply Preset
+          </button>
+        </div>
+        {balanceCol !== undefined && (
+          <button
+            type="button"
+            className="btn-outline-sm"
+            disabled={busy || !selectedWorksheetId}
+            onClick={() =>
+              void verifyBankRunningBalance(
+                debitCol !== undefined ? Number(debitCol) : null,
+                creditCol !== undefined ? Number(creditCol) : null,
+                Number(balanceCol),
+                numberLocale
+              )
+            }
+          >
+            Verify Bank Running Balance
+          </button>
+        )}
+      </div>
+
+      {balanceDiscrepancies.length > 0 && (
+        <div className="card-soft" role="alert" style={{ fontSize: 12 }}>
+          <strong>Running Balance Discrepancies ({balanceDiscrepancies.length}):</strong>
+          <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+            {balanceDiscrepancies.slice(0, 10).map((d) => (
+              <li key={d.row_number} className="tabular-nums">
+                Row {d.row_number}: Expected {d.expected}, Statement {d.actual} (Diff {d.discrepancy})
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Template Loader & Locale Controls */}
       <div className="card-surface" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px" }}>

@@ -89,6 +89,33 @@ export interface MappingTemplateDto {
   spec_json: string;
 }
 
+export interface BillAllocationDto {
+  bill_type: string;
+  bill_name: string;
+  amount: string;
+  credit_period: string | null;
+}
+
+export interface CostCentreAllocationDto {
+  category_name: string;
+  cost_centre_name: string;
+  amount: string;
+}
+
+export interface InventoryLineDto {
+  stock_item_name: string;
+  godown_name: string | null;
+  unit_name: string;
+  quantity: string;
+  rate: string;
+  amount: string;
+  discount_percent: string | null;
+  batch_name: string | null;
+  mfg_date: string | null;
+  expiry_date: string | null;
+  ledger_name: string | null;
+}
+
 export interface VoucherEntryDto {
   id: string;
   ledger_name: string;
@@ -97,6 +124,8 @@ export interface VoucherEntryDto {
   currency: string;
   is_party_line: boolean;
   match_status: string;
+  bill_allocations?: BillAllocationDto[];
+  cost_centre_allocations?: CostCentreAllocationDto[];
 }
 
 export interface TaxDetailDto {
@@ -135,6 +164,57 @@ export interface VoucherDto {
   cell_refs: string[];
   entries: VoucherEntryDto[];
   tax_details?: TaxDetailDto[];
+  inventory_lines?: InventoryLineDto[];
+}
+
+export interface NarrationRuleDto {
+  id: string;
+  name: string;
+  priority: number;
+  match_kind: "Contains" | "StartsWith" | "Regex";
+  pattern: string;
+  direction_filter: string | null;
+  target_voucher_type: string;
+  target_ledger: string;
+  enabled: boolean;
+}
+
+export interface PresetColumnHintDto {
+  target: string;
+  header_aliases: string[];
+  required: boolean;
+}
+
+export interface MappingPresetDto {
+  id: string;
+  name: string;
+  category: "BankStatement" | "Marketplace" | "Billing";
+  description: string;
+  date_locale: string;
+  number_locale: string;
+  default_voucher_type: string | null;
+  grouping_strategy: string;
+  column_hints: PresetColumnHintDto[];
+  narration_rules: NarrationRuleDto[];
+}
+
+export interface PresetMatchDto {
+  preset: MappingPresetDto;
+  matched_columns: Array<[number, string]>;
+  score_percent: number;
+}
+
+export interface ImportedPortableTemplateDto {
+  template: MappingTemplateDto;
+  category: string;
+  narration_rules: NarrationRuleDto[];
+}
+
+export interface RunningBalanceDiscrepancyDto {
+  row_number: number;
+  expected: string;
+  actual: string;
+  discrepancy: string;
 }
 
 export interface ProgressEventDto {
