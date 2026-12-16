@@ -1,2027 +1,415 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>openTally — Local-First Accounting Workbench for Tally</title>
-  <meta name="description" content="Prepare, validate, and reconcile CSV &amp; Excel data for Tally.ERP 9 and TallyPrime with zero decimal drift. Local-first desktop app for Windows and macOS.">
-  <link rel="canonical" href="https://opentally.singulr.tech/">
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-  <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
-  <meta property="og:title" content="openTally — Local-First Accounting Workbench for Tally">
-  <meta property="og:description" content="Prepare, validate, and reconcile CSV &amp; Excel data for Tally.ERP 9 and TallyPrime with zero decimal drift. Local-first desktop app for Windows and macOS.">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://opentally.singulr.tech/">
-  <meta name="twitter:card" content="summary">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:ital,wdth,wght@0,100..125,400..800;1,100..125,400..800&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --color-primary: #0d0c22;
-      --color-primary-hover: #26253b;
-      --color-accent: #ea4c89;
-      --color-canvas: #ffffff;
-      --color-surface-soft: #f3f3f6;
-      --color-surface-tab: #faf9fb;
-      --color-surface-muted: #ecebf0;
-      --color-surface-plum: #3a3546;
-      --color-promo-tint: #fcf3fb;
-      --color-pink-tint: #fdedf3;
-      --color-pink-soft: #f9ccdd;
-      --color-hairline: #e7e7e9;
-      --color-hairline-strong: #d8d6d5;
-      --color-field-border: #dbdade;
-
-      --ink: #0d0c22;
-      --ink-deep: #060318;
-      --ink-soft: #524b63;
-      --ink-muted: #6e6d7a;
-      --ink-tab: #7b7194;
-      --ink-caption: #98959f;
-
-      --status-success-text: #15803d;
-      --status-success-bg: #ecfdf5;
-      --status-warn-text: #b45309;
-      --status-warn-bg: #fffbeb;
-
-      --font-sans: "Mona Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-      --radius-pill: 9999px;
-      --radius-card: 16px;
-      --radius-frame: 24px;
-      --radius-band: 32px;
-      --radius-badge: 4px;
-
-      --shadow-card: 0 4px 32px rgba(0, 0, 0, 0.04);
-      --shadow-capsule: 0 2px 10px rgba(0, 0, 0, 0.12);
-
-      --container-max: 1240px;
-    }
-
-    *,
-    *::before,
-    *::after {
-      box-sizing: border-box;
-    }
-
-    html {
-      scroll-behavior: smooth;
-      background-color: var(--color-canvas);
-      color: var(--ink);
-      font-family: var(--font-sans);
-      -webkit-font-smoothing: antialiased;
-    }
-
-    body {
-      margin: 0;
-      padding: 0;
-      background-color: var(--color-canvas);
-      color: var(--ink);
-      font-size: 16px;
-      line-height: 1.6;
-      overflow-x: clip;
-    }
-
-    a {
-      color: inherit;
-      text-decoration: none;
-    }
-
-    button {
-      font-family: inherit;
-      cursor: pointer;
-    }
-
-    :focus-visible {
-      outline: 2px solid var(--color-primary);
-      outline-offset: 2px;
-    }
-
-    .skip-link {
-      position: absolute;
-      inset-block-start: -120px;
-      inset-inline-start: 16px;
-      z-index: 1000;
-      background-color: var(--color-primary);
-      color: var(--color-canvas);
-      padding-block: 10px;
-      padding-inline: 18px;
-      border-radius: var(--radius-pill);
-      font-size: 14px;
-      font-weight: 700;
-      min-block-size: 36px;
-    }
-
-    .skip-link:focus {
-      inset-block-start: 16px;
-    }
-
-    .sr-only {
-      position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-
-    .container {
-      inline-size: 100%;
-      max-inline-size: var(--container-max);
-      margin-inline: auto;
-      padding-inline: clamp(16px, 4vw, 32px);
-    }
-
-    /* Top Promo Banner */
-    .promo-wrap {
-      padding-block-start: 14px;
-    }
-
-    .promo-banner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      background-color: var(--color-promo-tint);
-      border: 1px solid var(--color-pink-soft);
-      border-radius: var(--radius-pill);
-      padding-block: 8px;
-      padding-inline: 18px 10px;
-    }
-
-    .promo-copy {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--ink-deep);
-    }
-
-    .badge-new {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      block-size: 20px;
-      padding-inline: 8px;
-      border-radius: var(--radius-badge);
-      background-color: var(--color-accent);
-      color: var(--color-canvas);
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-
-    .badge-plum {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      block-size: 20px;
-      padding-inline: 8px;
-      border-radius: var(--radius-badge);
-      background-color: var(--color-surface-plum);
-      color: var(--color-canvas);
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-
-    .badge-muted {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      block-size: 20px;
-      padding-inline: 8px;
-      border-radius: var(--radius-badge);
-      background-color: var(--color-surface-muted);
-      color: var(--color-surface-plum);
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-    }
-
-    /* Buttons */
-    .btn-primary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      min-block-size: 49px;
-      padding-block: 12px;
-      padding-inline: 24px;
-      border-radius: var(--radius-pill);
-      background-color: var(--color-primary);
-      color: var(--color-canvas);
-      border: 1px solid var(--color-primary);
-      font-size: 14px;
-      font-weight: 700;
-      line-height: 1.2;
-      transition: background-color 150ms ease, transform 150ms ease;
-    }
-
-    .btn-primary:hover {
-      background-color: var(--color-primary-hover);
-      border-color: var(--color-primary-hover);
-    }
-
-    .btn-outline {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      min-block-size: 49px;
-      padding-block: 12px;
-      padding-inline: 22px;
-      border-radius: var(--radius-pill);
-      background-color: var(--color-canvas);
-      color: var(--color-primary);
-      border: 1px solid var(--color-hairline);
-      font-size: 14px;
-      font-weight: 700;
-      line-height: 1.2;
-      transition: border-color 150ms ease, background-color 150ms ease;
-    }
-
-    .btn-outline:hover {
-      border-color: var(--color-hairline-strong);
-      background-color: var(--color-surface-tab);
-    }
-
-    .btn-outline-sm {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      min-block-size: 32px;
-      padding-block: 6px;
-      padding-inline: 16px;
-      border-radius: var(--radius-pill);
-      background-color: var(--color-canvas);
-      color: var(--color-primary);
-      border: 1px solid var(--color-hairline);
-      font-size: 12px;
-      font-weight: 700;
-      line-height: 1;
-      transition: border-color 150ms ease, background-color 150ms ease;
-    }
-
-    .btn-outline-sm:hover {
-      border-color: var(--color-hairline-strong);
-      background-color: var(--color-surface-tab);
-    }
-
-    .btn-nav-ink {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      min-block-size: 40px;
-      padding-block: 8px;
-      padding-inline: 20px;
-      border-radius: var(--radius-pill);
-      background-color: var(--color-primary);
-      color: var(--color-canvas);
-      font-size: 14px;
-      font-weight: 700;
-      transition: background-color 150ms ease;
-    }
-
-    .btn-nav-ink:hover {
-      background-color: var(--color-primary-hover);
-    }
-
-    /* Header & Navigation */
-    .site-header {
-      background-color: var(--color-canvas);
-      border-block-end: 1px solid var(--color-hairline);
-      margin-block-start: 12px;
-    }
-
-    .nav-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      min-block-size: 72px;
-      padding-block: 12px;
-    }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 22px;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      color: var(--color-primary);
-      min-block-size: 36px;
-    }
-
-    .brand-mark {
-      inline-size: 30px;
-      block-size: 30px;
-      border-radius: 8px;
-      background-color: var(--color-primary);
-      color: var(--color-canvas);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 14px;
-      font-weight: 800;
-      letter-spacing: -0.04em;
-    }
-
-    .brand-accent {
-      color: var(--color-accent);
-    }
-
-    .nav-links {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: clamp(14px, 2vw, 28px);
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-
-    .nav-links a {
-      display: inline-flex;
-      align-items: center;
-      min-block-size: 34px;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--ink);
-      transition: color 150ms ease;
-    }
-
-    .nav-links a:hover {
-      color: var(--ink-soft);
-    }
-
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-
-    .nav-gh-link {
-      display: inline-flex;
-      align-items: center;
-      min-block-size: 36px;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--ink);
-      padding-inline: 6px;
-    }
-
-    .nav-gh-link:hover {
-      color: var(--color-accent);
-    }
-
-    /* Hero */
-    .hero {
-      padding-block: clamp(36px, 6vw, 68px) clamp(40px, 6vw, 64px);
-    }
-
-    .hero-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-      gap: clamp(28px, 4vw, 56px);
-      align-items: center;
-    }
-
-    @media (max-width: 960px) {
-      .hero-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .os-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
-      margin-block-end: 20px;
-    }
-
-    .toggle-tabs {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      block-size: 44px;
-      padding: 3px;
-      background-color: var(--color-surface-tab);
-      border: 1px solid var(--color-hairline);
-      border-radius: var(--radius-pill);
-    }
-
-    .toggle-tab {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      block-size: 36px;
-      min-inline-size: 108px;
-      padding-inline: 16px;
-      border-radius: var(--radius-pill);
-      border: 1px solid transparent;
-      background-color: transparent;
-      color: var(--ink-tab);
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-      transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
-    }
-
-    .toggle-tab:hover {
-      color: var(--color-surface-plum);
-    }
-
-    .toggle-tab[aria-pressed="true"] {
-      background-color: var(--color-canvas);
-      border-color: var(--color-hairline-strong);
-      color: var(--color-surface-plum);
-    }
-
-    .detected-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      min-block-size: 30px;
-      padding-block: 4px;
-      padding-inline: 12px;
-      border-radius: var(--radius-pill);
-      background-color: var(--color-pink-tint);
-      color: var(--ink-deep);
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .detected-dot {
-      inline-size: 7px;
-      block-size: 7px;
-      border-radius: var(--radius-pill);
-      background-color: var(--color-accent);
-      flex-shrink: 0;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: clamp(2.25rem, 4vw, 3.25rem);
-      line-height: 1.2;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      color: var(--ink);
-    }
-
-    h1:focus {
-      outline: none;
-    }
-
-    .accent {
-      color: var(--color-accent);
-    }
-
-    .hero-sub {
-      margin-block: 18px 24px;
-      font-size: 18px;
-      line-height: 1.55;
-      color: var(--ink-soft);
-      max-inline-size: 56ch;
-    }
-
-    .check-list {
-      list-style: none;
-      margin: 0 0 28px 0;
-      padding: 0;
-      display: grid;
-      gap: 12px;
-    }
-
-    .check-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-      font-size: 15px;
-      color: var(--ink-soft);
-    }
-
-    .check-item strong {
-      color: var(--ink);
-      font-weight: 600;
-    }
-
-    .check-bullet {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      inline-size: 24px;
-      block-size: 24px;
-      border-radius: var(--radius-pill);
-      background-color: var(--color-pink-tint);
-      color: var(--color-accent);
-      flex-shrink: 0;
-      margin-block-start: 2px;
-    }
-
-    .hero-cta-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .hero-meta {
-      margin-block-start: 14px;
-      font-size: 13px;
-      color: var(--ink-muted);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px 16px;
-    }
-
-    .meta-link {
-      color: var(--ink);
-      font-weight: 600;
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
-
-    .meta-link:hover {
-      color: var(--color-accent);
-    }
-
-    /* Hero Preview Frame */
-    .hero-media-frame {
-      position: relative;
-      background-color: var(--color-surface-soft);
-      border-radius: var(--radius-frame);
-      padding: clamp(16px, 3vw, 24px);
-      border: 1px solid var(--color-hairline);
-    }
-
-    .workbench-card {
-      background-color: var(--color-canvas);
-      border-radius: var(--radius-card);
-      border: 1px solid var(--color-hairline);
-      box-shadow: var(--shadow-card);
-      overflow: hidden;
-    }
-
-    .workbench-topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding-block: 12px;
-      padding-inline: 16px;
-      background-color: var(--color-surface-tab);
-      border-block-end: 1px solid var(--color-hairline);
-    }
-
-    .window-dots {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .dot {
-      inline-size: 10px;
-      block-size: 10px;
-      border-radius: var(--radius-pill);
-      background-color: var(--color-hairline-strong);
-    }
-
-    .workbench-title {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--ink);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .status-pills {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .pill-success {
-      display: inline-flex;
-      align-items: center;
-      block-size: 22px;
-      padding-inline: 9px;
-      border-radius: var(--radius-pill);
-      background-color: var(--status-success-bg);
-      color: var(--status-success-text);
-      font-size: 11px;
-      font-weight: 700;
-    }
-
-    .pill-plum {
-      display: inline-flex;
-      align-items: center;
-      block-size: 22px;
-      padding-inline: 9px;
-      border-radius: var(--radius-pill);
-      background-color: var(--color-surface-muted);
-      color: var(--color-surface-plum);
-      font-size: 11px;
-      font-weight: 700;
-    }
-
-    .workbench-body {
-      padding: 16px;
-    }
-
-    .voucher-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-      margin-block-end: 12px;
-    }
-
-    .voucher-name {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--ink);
-    }
-
-    .voucher-prov {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--ink-muted);
-      background-color: var(--color-surface-soft);
-      padding-block: 3px;
-      padding-inline: 8px;
-      border-radius: 6px;
-    }
-
-    .preview-table {
-      inline-size: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-
-    .preview-table th {
-      text-align: start;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--ink-muted);
-      padding-block: 8px;
-      padding-inline: 8px;
-      border-block-end: 1px solid var(--color-hairline);
-    }
-
-    .preview-table th.num,
-    .preview-table td.num {
-      text-align: end;
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .preview-table td {
-      padding-block: 9px;
-      padding-inline: 8px;
-      border-block-end: 1px solid var(--color-hairline);
-      color: var(--ink);
-    }
-
-    .preview-table tfoot td {
-      border-block-end: none;
-      font-weight: 700;
-      background-color: var(--color-surface-tab);
-    }
-
-    .dr-tag {
-      display: inline-block;
-      min-inline-size: 24px;
-      text-align: center;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--color-surface-plum);
-      background-color: var(--color-surface-muted);
-      border-radius: 4px;
-      padding-inline: 5px;
-    }
-
-    .floating-capsule {
-      margin-block-start: 14px;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      margin-inline-start: auto;
-      background-color: var(--color-canvas);
-      border: 1px solid var(--color-hairline);
-      border-radius: var(--radius-pill);
-      box-shadow: var(--shadow-capsule);
-      padding-block: 8px;
-      padding-inline: 14px;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--ink);
-    }
-
-    .capsule-row {
-      display: flex;
-      justify-content: flex-end;
-    }
-
-    /* Section chrome */
-    .section {
-      padding-block: clamp(40px, 6vw, 72px);
-    }
-
-    .section-hairline {
-      border-block-start: 1px solid var(--color-hairline);
-    }
-
-    .section-head {
-      max-inline-size: 720px;
-      margin-block-end: 32px;
-    }
-
-    .eyebrow {
-      margin: 0 0 8px 0;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--color-accent);
-    }
-
-    h2 {
-      margin: 0;
-      font-size: clamp(1.5rem, 2.5vw, 2rem);
-      line-height: 1.22;
-      font-weight: 700;
-      letter-spacing: -0.015em;
-      color: var(--ink);
-    }
-
-    .section-lead {
-      margin: 12px 0 0 0;
-      font-size: 16px;
-      color: var(--ink-soft);
-    }
-
-    /* Downloads Grid */
-    .downloads-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-      gap: 24px;
-    }
-
-    .card {
-      background-color: var(--color-canvas);
-      border: 1px solid var(--color-hairline);
-      border-radius: var(--radius-card);
-      box-shadow: var(--shadow-card);
-      padding: clamp(20px, 3vw, 28px);
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .card.is-detected {
-      border-color: var(--color-primary);
-      border-width: 2px;
-    }
-
-    .card-header-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .card-icon {
-      inline-size: 44px;
-      block-size: 44px;
-      border-radius: 12px;
-      background-color: var(--color-pink-tint);
-      color: var(--color-accent);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .card h3 {
-      margin: 0;
-      font-size: 20px;
-      line-height: 1.3;
-      font-weight: 700;
-      color: var(--ink);
-    }
-
-    .card-desc {
-      margin: 0;
-      font-size: 14px;
-      color: var(--ink-soft);
-    }
-
-    .card-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      margin-block-start: 4px;
-    }
-
-    .card-req {
-      margin: auto 0 0 0;
-      padding-block-start: 12px;
-      border-block-start: 1px solid var(--color-hairline);
-      font-size: 12px;
-      color: var(--ink-muted);
-    }
-
-    .release-status-banner {
-      margin-block-end: 20px;
-      padding-block: 10px;
-      padding-inline: 16px;
-      border-radius: 12px;
-      background-color: var(--color-surface-tab);
-      border: 1px solid var(--color-hairline);
-      font-size: 13px;
-      color: var(--ink-soft);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .source-card {
-      margin-block-start: 24px;
-      background-color: var(--color-surface-tab);
-      border: 1px solid var(--color-hairline);
-      border-radius: var(--radius-card);
-      padding: clamp(18px, 3vw, 24px);
-    }
-
-    .source-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-block-end: 12px;
-    }
-
-    .source-header h3 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 700;
-      color: var(--ink);
-    }
-
-    .code-shell {
-      position: relative;
-      background-color: var(--color-surface-soft);
-      border: 1px solid var(--color-hairline);
-      border-radius: 12px;
-      padding: 14px 16px;
-    }
-
-    .code-shell pre {
-      margin: 0;
-      overflow-x: auto;
-      font-family: var(--font-mono);
-      font-size: 13px;
-      line-height: 1.55;
-      color: var(--ink);
-    }
-
-    .copy-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .copy-feedback {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--status-success-text);
-      min-inline-size: 64px;
-    }
-
-    /* Stat Cards */
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-      gap: 24px;
-    }
-
-    .stat-card {
-      background-color: var(--color-canvas);
-      border: 1px solid var(--color-hairline);
-      border-radius: var(--radius-card);
-      box-shadow: var(--shadow-card);
-      padding: 28px 24px;
-      text-align: center;
-    }
-
-    .stat-number {
-      margin: 0;
-      font-size: clamp(2.75rem, 4.5vw, 4rem);
-      line-height: 1.05;
-      font-weight: 600;
-      color: var(--color-accent);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .stat-label {
-      margin: 10px 0 8px 0;
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--ink);
-    }
-
-    .stat-note {
-      margin: 0;
-      font-size: 13px;
-      color: var(--ink-muted);
-    }
-
-    /* Workflow Grid */
-    .workflow-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
-      gap: 20px;
-    }
-
-    .step-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      block-size: 28px;
-      min-inline-size: 28px;
-      padding-inline: 10px;
-      border-radius: var(--radius-pill);
-      background-color: var(--color-pink-tint);
-      color: var(--color-accent);
-      font-size: 12px;
-      font-weight: 800;
-    }
-
-    .card h3.card-title-sm {
-      font-size: 17px;
-    }
-
-    /* Compatibility Table & Security */
-    .split-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
-      gap: 24px;
-      align-items: start;
-    }
-
-    @media (max-width: 900px) {
-      .split-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .table-card {
-      background-color: var(--color-canvas);
-      border: 1px solid var(--color-hairline);
-      border-radius: var(--radius-card);
-      box-shadow: var(--shadow-card);
-      overflow-x: auto;
-    }
-
-    .compat-table {
-      inline-size: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-      text-align: start;
-    }
-
-    .compat-table caption {
-      text-align: start;
-      padding: 18px 20px 10px 20px;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--ink-soft);
-    }
-
-    .compat-table thead th {
-      background-color: var(--color-surface-tab);
-      color: var(--ink-muted);
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      padding: 12px 20px;
-      border-block: 1px solid var(--color-hairline);
-    }
-
-    .compat-table tbody td {
-      padding: 14px 20px;
-      border-block-end: 1px solid var(--color-hairline);
-      vertical-align: top;
-      color: var(--ink-soft);
-    }
-
-    .compat-table tbody tr:last-child td {
-      border-block-end: none;
-    }
-
-    .compat-table tbody td:first-child {
-      font-weight: 700;
-      color: var(--ink);
-    }
-
-    .pill-warn {
-      display: inline-flex;
-      align-items: center;
-      padding-block: 3px;
-      padding-inline: 9px;
-      border-radius: var(--radius-pill);
-      background-color: var(--status-warn-bg);
-      color: var(--status-warn-text);
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .security-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 12px;
-      font-size: 14px;
-      color: var(--ink-soft);
-    }
-
-    .security-list li {
-      padding-block-end: 12px;
-      border-block-end: 1px solid var(--color-hairline);
-    }
-
-    .security-list li:last-child {
-      padding-block-end: 0;
-      border-block-end: none;
-    }
-
-    .security-list strong {
-      display: block;
-      color: var(--ink);
-      margin-block-end: 2px;
-    }
-
-    /* FAQ Accordion */
-    .faq-list {
-      display: grid;
-      gap: 12px;
-      max-inline-size: 860px;
-    }
-
-    details {
-      background-color: var(--color-canvas);
-      border: 1px solid var(--color-hairline);
-      border-radius: var(--radius-card);
-      padding-inline: 20px;
-      transition: border-color 150ms ease;
-    }
-
-    details[open] {
-      border-color: var(--color-hairline-strong);
-      box-shadow: var(--shadow-card);
-    }
-
-    summary {
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding-block: 18px;
-      font-size: 16px;
-      font-weight: 700;
-      color: var(--ink);
-      cursor: pointer;
-    }
-
-    summary::-webkit-details-marker {
-      display: none;
-    }
-
-    summary::after {
-      content: "+";
-      inline-size: 28px;
-      block-size: 28px;
-      border-radius: var(--radius-pill);
-      background-color: var(--color-surface-soft);
-      color: var(--ink);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 18px;
-      font-weight: 600;
-      flex-shrink: 0;
-    }
-
-    details[open] summary::after {
-      content: "−";
-      background-color: var(--color-pink-tint);
-      color: var(--color-accent);
-    }
-
-    .faq-answer {
-      margin: 0;
-      padding-block-end: 18px;
-      font-size: 15px;
-      color: var(--ink-soft);
-    }
-
-    /* Bottom Pink CTA Band */
-    .cta-band-pink {
-      background-color: var(--color-pink-tint);
-      border-radius: var(--radius-band);
-      padding: clamp(36px, 6vw, 64px) clamp(24px, 5vw, 56px);
-      text-align: center;
-      display: grid;
-      justify-items: center;
-      gap: 16px;
-    }
-
-    .cta-band-pink h2 {
-      font-size: clamp(1.85rem, 3.5vw, 3rem);
-      line-height: 1.2;
-      font-weight: 600;
-      font-stretch: 115%;
-      max-inline-size: 22ch;
-    }
-
-    .cta-band-pink p {
-      margin: 0;
-      font-size: 16px;
-      color: var(--ink-soft);
-      max-inline-size: 54ch;
-    }
-
-    /* Footer */
-    .site-footer {
-      border-block-start: 1px solid var(--color-hairline);
-      padding-block: 36px 48px;
-      margin-block-start: clamp(32px, 5vw, 56px);
-    }
-
-    .footer-top {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 20px;
-      padding-block-end: 24px;
-    }
-
-    .footer-links {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px 24px;
-    }
-
-    .footer-links a {
-      display: inline-flex;
-      align-items: center;
-      min-block-size: 32px;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--ink);
-    }
-
-    .footer-links a:hover {
-      color: var(--color-accent);
-    }
-
-    .footer-bottom {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      font-size: 13px;
-      color: var(--ink-muted);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      html {
-        scroll-behavior: auto;
-      }
-
-      *,
-      *::before,
-      *::after {
-        transition-duration: 0.01ms !important;
-        animation-duration: 0.01ms !important;
-      }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>openTally — Local-First Accounting Workbench for Tally</title>
+<meta name="description" content="Prepare, validate, and reconcile CSV &amp; Excel data for Tally.ERP 9 and TallyPrime with zero decimal drift. Local-first desktop app for Windows and macOS.">
+<link rel="canonical" href="https://opentally.singulr.tech/">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
+<meta property="og:title" content="openTally — Local-First Accounting Workbench for Tally">
+<meta property="og:description" content="Prepare, validate, and reconcile CSV &amp; Excel data for Tally.ERP 9 and TallyPrime with zero decimal drift.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://opentally.singulr.tech/">
+<meta name="twitter:card" content="summary">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Mona+Sans:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#edf0ea;--white:#fafbf8;--ink:#101a15;--green:#0d5b43;--deep:#0a3f2e;--mint:#c6e6d5;--yellow:#ffd84a;--red:#c8372d;--line:#c3cbc1;--max:1280px;--gut:clamp(16px,4vw,32px);--ease:cubic-bezier(.7,0,.2,1)}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px;background:var(--paper);color:var(--ink);font-family:"Mona Sans",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;font-size:16px;line-height:1.6;overflow-x:clip}
+a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer}
+h1,h2,h3,p,ul,dl,dd{margin:0}ul{padding:0;list-style:none}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+code{font-size:.86em;background:rgba(16,26,21,.09);padding:1px 5px}
+:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+.dark :focus-visible,.strip :focus-visible,.hero-art :focus-visible{outline-color:var(--yellow)}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.skip{position:absolute;left:16px;top:-80px;z-index:99;background:var(--ink);color:#fff;padding:10px 16px}.skip:focus{top:12px}
+.wrap{width:100%;max-width:var(--max);margin-inline:auto;padding-inline:var(--gut)}
+.disp{font-weight:800;font-stretch:112%;letter-spacing:-.02em;line-height:1.02}
+/* buttons */
+.btn{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 22px;border:2px solid var(--ink);border-radius:2px;font-weight:700;font-size:15px;background:var(--ink);color:#fff;transition:color .3s}
+.btn::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--green);transform:translateX(-101%);transition:transform .4s var(--ease)}
+.btn:hover::before{transform:none}
+.btn.ghost{background:transparent;color:var(--ink)}.btn.ghost::before{background:var(--ink)}.btn.ghost:hover{color:#fff}
+.btn.sm{min-height:36px;padding:0 14px;font-size:13px}
+.dark .btn,.is-detected .btn{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}.dark .btn::before,.is-detected .btn::before{background:#fff}
+.dark .btn.ghost,.is-detected .btn.ghost{background:transparent;color:#fff;border-color:#fff}.dark .btn.ghost::before,.is-detected .btn.ghost::before{background:#fff}.dark .btn.ghost:hover,.is-detected .btn.ghost:hover{color:var(--ink)}
+.link{background:linear-gradient(currentColor,currentColor) 0 100%/100% 2px no-repeat;padding-bottom:2px;transition:background-size .35s var(--ease);font-weight:600}.link:hover{background-size:0 2px;background-position:100% 100%}
+/* strip + header */
+.strip{background:var(--ink);color:#fff;font-size:13.5px}.strip .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 24px;padding-block:9px}
+header.top{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:2px solid var(--ink)}
+.nav{display:flex;align-items:center;gap:28px;min-height:64px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:500}.brand b{font-weight:800}
+.mark{display:grid;place-items:center;width:34px;height:34px;background:var(--green);color:#fff;font-weight:800;font-size:15px}
+.nav ul{display:flex;gap:26px;margin-left:auto;font-size:15px;font-weight:600}
+.nav .acts{display:flex;align-items:center;gap:20px;font-weight:600;font-size:15px}
+.nav .acts .btn{color:#fff}
+@media(max-width:900px){.nav ul{order:3;width:100%;margin:0;overflow-x:auto;padding-bottom:10px;gap:20px}.nav .acts{margin-left:auto}}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-bottom:2px solid var(--ink)}
+.hero-copy{padding:clamp(40px,7vw,96px) clamp(24px,4vw,56px) clamp(40px,6vw,72px) max(var(--gut),calc((100vw - var(--max))/2 + var(--gut)))}
+.hero h1{font-size:clamp(2.5rem,5.4vw,5rem);margin-bottom:24px}
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.1em;margin-bottom:-.1em}
+.w>span{display:inline-block;transform:translateY(110%);animation:rise .8s cubic-bezier(.2,.7,.1,1) forwards;animation-delay:calc(var(--i)*80ms + 120ms)}
+@keyframes rise{to{transform:none}}
+.sub{font-size:1.15rem;max-width:34em;margin-bottom:32px;color:#34423a}
+.seg{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink);margin-bottom:12px}
+.seg::before{content:"";position:absolute;inset:0 50% 0 0;background:var(--ink);transition:transform .4s var(--ease)}
+.seg[data-os=macos]::before{transform:translateX(100%)}
+.seg button{position:relative;display:flex;align-items:center;gap:8px;padding:10px 20px;border:0;background:none;font-weight:700;font-size:14px;color:var(--ink);transition:color .3s}
+.seg button[aria-pressed=true]{color:#fff}
+.det{display:flex;align-items:center;gap:8px;font-size:14px;color:#34423a;margin-bottom:24px}
+.sq{width:10px;height:10px;background:var(--green);flex:none}.sq.y{background:var(--yellow)}
+.cta-row{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px}
+.meta{margin-top:20px;font-size:14px;color:#34423a;display:flex;flex-wrap:wrap;gap:6px 20px}
+.hero-art{background:var(--green);color:#fff;padding:clamp(24px,5vw,64px) max(var(--gut),calc((100vw - var(--max))/2 + var(--gut))) clamp(24px,5vw,64px) clamp(24px,4vw,56px);display:flex;flex-direction:column;justify-content:center;gap:16px}
+.bench{background:var(--white);color:var(--ink)}
+.bench-top{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--ink);color:#fff;padding:12px 16px;font-size:14px;font-weight:600}
+.state{display:flex;align-items:center;gap:8px;font-weight:600}
+.bench-body{padding:16px}
+.vh{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;font-size:13px;font-weight:600;margin-bottom:10px}
+#prov{font-family:"JetBrains Mono",monospace;font-weight:400;color:var(--green)}
+table{width:100%;border-collapse:collapse}
+.pv th{font-size:12.5px;text-align:left;padding:8px 8px;border-bottom:2px solid var(--ink)}
+.pv td{padding:0 8px;height:46px;border-bottom:1px solid var(--line);font-size:14.5px}
+.pv tbody tr{transition:background .2s}.pv tbody tr:hover,.pv tbody tr:focus-visible{background:var(--mint)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.swap{display:grid;overflow:hidden}.swap>span{grid-area:1/1;align-self:center;transition:transform .55s var(--ease)}
+.swap .raw{font-family:"JetBrains Mono",monospace;font-size:12.5px;color:#7a857d}.swap .clean{transform:translateY(120%);font-weight:500}
+.num .swap{justify-items:end}
+td.is-clean .raw{transform:translateY(-120%)}td.is-clean .clean{transform:none}
+.dr{color:var(--red);font-weight:700}.cr{color:var(--green);font-weight:700}
+.tot{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end;padding-top:14px;font-size:13px}
+.tot b{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums}
+.bal{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--green)}
+.bal svg{width:20px;height:20px;stroke:var(--green);fill:none;stroke-width:3;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .5s .1s}
+.is-bal .bal svg{stroke-dashoffset:0}
+.bar{height:6px;background:var(--line);margin-top:12px}.bar i{display:block;height:100%;background:var(--green);transform:scaleX(0);transform-origin:left;transition:transform 1s var(--ease)}.is-bal .bar i{transform:none}
+.hero-art .cap{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.hero-art .cap button{background:none;border:0;color:#fff;font-weight:600;padding:0}
+@media(max-width:900px){.hero{grid-template-columns:1fr}.hero-copy,.hero-art{padding-inline:var(--gut)}}
+/* facts */
+.facts{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:2px solid var(--ink)}
+.facts li{padding:28px var(--gut);border-right:2px solid var(--ink)}.facts li:last-child{border:0}
+.facts li:first-child{padding-left:max(var(--gut),calc((100vw - var(--max))/2 + var(--gut)))}
+.facts li:last-child{padding-right:max(var(--gut),calc((100vw - var(--max))/2 + var(--gut)))}
+.facts h3{display:flex;align-items:center;gap:10px;font-size:1.05rem;margin-bottom:6px}
+@media(max-width:900px){.facts{grid-template-columns:1fr}.facts li{border-right:0;border-bottom:2px solid var(--ink)}}
+/* sections */
+section.s{padding-block:clamp(56px,8vw,112px);border-bottom:2px solid var(--ink)}
+.dark{background:var(--deep);color:#fff}.white{background:var(--white)}
+.sh{display:grid;grid-template-columns:7fr 5fr;gap:16px 48px;align-items:end;margin-bottom:clamp(32px,5vw,56px)}
+.sh h2{font-size:clamp(1.9rem,3.8vw,3.4rem)}
+.sh p{max-width:34em}
+@media(max-width:900px){.sh{grid-template-columns:1fr}}
+/* downloads */
+.dl{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink)}
+.card{position:relative;isolation:isolate;overflow:hidden;padding:clamp(24px,3vw,40px);transition:color .3s .1s}
+.card+.card{border-left:2px solid var(--ink)}
+.card::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--green);transform:scaleY(0);transform-origin:bottom;transition:transform .5s var(--ease)}
+.card.is-detected{color:#fff}.card.is-detected::before{transform:none}
+.card .ic{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}
+.card h3{font-size:1.7rem;font-stretch:110%;font-weight:800;margin-bottom:10px}
+.card .d{margin-bottom:24px;max-width:32em}
+.card .acts{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.card .req{font-size:13.5px;opacity:.85}
+.badge-plum,.badge-muted{font-size:13px;font-weight:700;padding:4px 10px;border-left:4px solid currentColor}
+.badge-plum{background:var(--yellow);color:var(--ink);border-color:var(--ink)}
+.rel{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding:14px 20px;border:2px solid var(--ink);border-top:0;font-size:14px;background:var(--mint)}
+.src{display:grid;grid-template-columns:1fr 1.1fr;gap:24px 40px;margin-top:40px;padding:clamp(24px,3vw,40px);background:var(--ink);color:#fff}
+.src h3{font-size:1.4rem;margin-bottom:8px}
+.src pre{margin:12px 0 0;padding:16px;background:#050a07;overflow-x:auto;font-size:13px;line-height:1.7}
+.src .cp{display:flex;align-items:center;gap:12px;justify-content:flex-end;font-size:13px}
+@media(max-width:900px){.dl,.src{grid-template-columns:1fr}.card+.card{border-left:0;border-top:2px solid var(--ink)}}
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--ink)}
+.stat{padding:clamp(24px,3vw,40px);background:var(--white)}.stat+.stat{border-left:2px solid var(--ink)}
+.stat.a{background:var(--mint)}.stat.b{background:var(--ink);color:#fff}
+.big{font-size:clamp(3.4rem,6.5vw,5.6rem);font-weight:800;font-stretch:120%;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.stat h3{font-size:1.1rem;margin:16px 0 8px}.stat p{font-size:15px;margin-bottom:24px}
+.seq{display:flex;height:28px;margin-bottom:14px}.seq i{display:block;clip-path:inset(0 100% 0 0);transition:clip-path .9s var(--ease)}
+.in .seq i{clip-path:inset(0)}.seq i:nth-child(2){transition-delay:.25s}.seq i:nth-child(3){transition-delay:.5s}
+.lg div,.rows div{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:6px 0;border-top:1px solid rgba(16,26,21,.25)}
+.lg span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;background:var(--c)}
+.rows div{border-top:2px solid var(--ink)}.rows dd{font-weight:700}
+.drift{font-family:"JetBrains Mono",monospace;font-size:13px;font-variant-numeric:tabular-nums}
+.drift div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid rgba(255,255,255,.25)}
+.drift .f{color:#ff8a7e}.drift .x{color:#7fe0b4}
+.stat.b button{margin-top:14px;background:none;border:0;color:var(--yellow);font-weight:600;padding:0}
+@media(max-width:900px){.stats{grid-template-columns:1fr}.stat+.stat{border-left:0;border-top:2px solid var(--ink)}}
+/* workflow */
+.pipe{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:0 32px;padding-top:40px}
+.pipe::before,.pipe::after{content:"";position:absolute;left:0;right:0;top:12px;height:4px;background:rgba(255,255,255,.25)}
+.pipe::after{background:var(--yellow);transform:scaleX(0);transform-origin:left;transition:transform 2s var(--ease)}
+.pipe.in::after{transform:none}
+.step{position:relative}
+.step::before{content:"";position:absolute;top:-40px;left:0;width:28px;height:28px;background:var(--deep);border:4px solid rgba(255,255,255,.4);transition:background .3s,border-color .3s;transition-delay:calc(var(--n)*.5s)}
+.pipe.in .step::before{background:var(--yellow);border-color:var(--yellow)}
+.step .n{font-size:3rem;font-weight:800;font-stretch:120%;line-height:1;margin-bottom:12px;color:var(--yellow)}
+.step h3{font-size:1.25rem;margin-bottom:10px}.step p{opacity:.85;font-size:15px}
+@media(max-width:900px){.pipe{grid-template-columns:1fr;gap:40px}.pipe::before,.pipe::after{display:none}.step::before{display:none}}
+/* compat */
+.split{display:grid;grid-template-columns:7fr 5fr;border:2px solid var(--ink)}
+.tw{padding:clamp(20px,3vw,36px);overflow-x:auto;background:var(--white)}
+.ct caption{text-align:left;font-weight:800;font-size:1.15rem;padding-bottom:16px}
+.ct th{text-align:left;font-size:13px;padding:10px 12px 10px 0;border-bottom:2px solid var(--ink)}
+.ct td{padding:16px 16px 16px 0;border-bottom:1px solid var(--line);vertical-align:top;font-size:14.5px}
+.ct td:first-child{font-weight:700;white-space:nowrap}
+.warn{display:flex;gap:8px}.warn::before{content:"";flex:none;width:10px;height:10px;margin-top:7px;background:var(--yellow);outline:2px solid var(--ink)}
+.sec{background:var(--green);color:#fff;padding:clamp(24px,3vw,40px)}
+.sec h2{font-size:1.7rem;font-stretch:110%;font-weight:800;margin-bottom:8px}
+.sec li{padding:16px 0;border-top:2px solid rgba(255,255,255,.35);font-size:15px}.sec li strong{display:block;font-size:1.05rem;margin-bottom:2px}
+.sec .req{font-size:14px;margin-top:8px}
+.tag{display:inline-block;font-size:13px;font-weight:700;border:2px solid var(--yellow);color:var(--yellow);padding:2px 10px;margin-bottom:18px}
+@media(max-width:900px){.split{grid-template-columns:1fr}}
+/* faq */
+details{border-top:2px solid var(--ink);interpolate-size:allow-keywords}details:last-child{border-bottom:2px solid var(--ink)}
+details::details-content{block-size:0;overflow:hidden;transition:block-size .4s var(--ease),content-visibility .4s allow-discrete}
+details[open]::details-content{block-size:auto}
+summary{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:22px 0;font-size:1.15rem;font-weight:700;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+summary::after{content:"";flex:none;width:18px;height:18px;background:linear-gradient(var(--ink),var(--ink)) center/100% 3px no-repeat,linear-gradient(var(--ink),var(--ink)) center/3px 100% no-repeat;transition:transform .4s var(--ease)}
+details[open] summary::after{transform:rotate(135deg)}
+details p{padding:0 48px 24px 0;max-width:46em}
+.faq{max-width:900px}
+/* cta + footer */
+.cta{background:var(--yellow);padding-block:clamp(56px,9vw,120px);border-bottom:2px solid var(--ink)}
+.cta h2{font-size:clamp(2.4rem,6vw,5.4rem);max-width:12em;margin-bottom:20px}
+.cta p{max-width:36em;margin-bottom:32px;font-size:1.1rem}
+.cta .btn.ghost:hover{color:var(--yellow)}
+footer{background:var(--ink);color:#fff;padding-block:48px 28px}
+footer .mark{background:var(--yellow);color:var(--ink)}
+.ft{display:flex;flex-wrap:wrap;justify-content:space-between;gap:24px;margin-bottom:40px}
+.ft ul{display:flex;flex-wrap:wrap;gap:12px 28px;font-size:15px}
+.fb{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding-top:20px;border-top:2px solid rgba(255,255,255,.25);font-size:13.5px;opacity:.8}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.w>span{transform:none}.swap .raw{display:none}.swap .clean{transform:none}.seq i{clip-path:none}.pipe::after{transform:none}.step::before{background:var(--yellow)}.bar i{transform:none}.bal svg{stroke-dashoffset:0}}
+</style>
 </head>
 <body id="top">
-  <a class="skip-link" href="#main-content">Skip to main content</a>
+<a class="skip" href="#main">Skip to main content</a>
+<div class="strip"><div class="wrap"><span><strong>v0.3.0</strong> — openTally is an Apache-2.0 open-source accounting workbench for Windows &amp; macOS</span><a class="link" href="https://github.com/Hootsworth/OpenTally/releases">GitHub Releases</a></div></div>
+<header class="top"><div class="wrap nav">
+  <a class="brand" href="#top" aria-label="openTally home"><span class="mark" aria-hidden="true">oT</span><span>open<b>Tally</b></span></a>
+  <nav aria-label="Primary"><ul><li><a class="link" href="#downloads">Downloads</a></li><li><a class="link" href="#workflow">Workflow</a></li><li><a class="link" href="#compatibility">Compatibility</a></li><li><a class="link" href="#security">Security</a></li><li><a class="link" href="#faq">FAQ</a></li></ul></nav>
+  <div class="acts"><a class="link" href="https://github.com/Hootsworth/OpenTally">GitHub</a><a id="nav-download-btn" class="btn sm" href="#downloads">Download</a></div>
+</div></header>
 
-  <div class="container promo-wrap">
-    <div class="promo-banner" role="region" aria-label="Release announcement">
-      <div class="promo-copy">
-        <span class="badge-new">v0.3.0</span>
-        <span><strong>openTally</strong> — Apache-2.0 open-source accounting workbench for Windows &amp; macOS</span>
-      </div>
-      <a class="btn-outline-sm" href="https://github.com/Hootsworth/OpenTally/releases">GitHub Releases</a>
+<main>
+<section class="hero" aria-label="Introduction">
+  <div class="hero-copy">
+    <h1 id="main" class="disp" tabindex="-1"><span class="w" style="--i:0"><span>Prepare</span></span> <span class="w" style="--i:1"><span>&amp;</span></span> <span class="w" style="--i:2"><span>reconcile</span></span> <span class="w" style="--i:3"><span>Tally</span></span> <span class="w" style="--i:4"><span>data</span></span> <span class="w" style="--i:5"><span>with</span></span> <span class="w" style="--i:6"><span>zero</span></span> <span class="w" style="--i:7"><span>drift</span></span></h1>
+    <p class="sub">Local-first desktop workbench built with Rust, SQLite, and Tauri 2. Turn messy CSV and Excel registers into balanced vouchers and post safely to Tally.</p>
+    <div class="seg" id="seg" data-os="macos" role="group" aria-label="Select operating system">
+      <button type="button" id="tab-windows" aria-pressed="false" data-os="windows"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 3.5 11 2.2v9.3H2V3.5Zm10-1.4L22 .7v10.8H12V2.1ZM2 12.5h9v9.3L2 20.5v-8Zm10 0h10v10.8l-10-1.4v-9.4Z"/></svg>Windows</button>
+      <button type="button" id="tab-macos" aria-pressed="true" data-os="macos"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.36 1.64c0 1.14-.46 2.24-1.2 3.04-.77.84-1.94 1.48-3.04 1.39-.14-1.1.4-2.25 1.13-3.01.79-.82 2.09-1.41 3.11-1.42Zm3.9 15.8c-.5 1.13-.74 1.63-1.39 2.63-.91 1.4-2.19 3.14-3.78 3.16-1.41.02-1.78-.92-3.7-.9-1.92.01-2.32.92-3.73.9-1.59-.02-2.8-1.6-3.71-2.99-2.55-3.88-2.82-8.43-1.25-10.85 1.11-1.72 2.86-2.73 4.5-2.73 1.67 0 2.72.92 4.1.92 1.34 0 2.15-.92 4.08-.92 1.46 0 3.01.79 4.12 2.16-3.62 1.98-3.03 7.14.76 8.6Z"/></svg>macOS</button>
     </div>
+    <p class="det" id="os-detected-pill"><span class="sq y" aria-hidden="true"></span><span id="os-detected-text">Detecting operating system…</span></p>
+    <div class="cta-row">
+      <a id="hero-download-btn" class="btn" href="https://github.com/Hootsworth/OpenTally/releases/latest"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></svg><span id="hero-download-label">Download openTally</span></a>
+      <a class="link" href="https://github.com/Hootsworth/OpenTally">View source on GitHub</a>
+    </div>
+    <p class="meta"><span id="hero-download-meta">v0.3.0 · Apache-2.0 · Choose Windows or macOS installer</span><a class="link" href="#downloads">All platforms &amp; installers</a></p>
   </div>
 
-  <header class="site-header">
-    <div class="container nav-bar">
-      <a class="brand" href="#top" aria-label="openTally home">
-        <span class="brand-mark" aria-hidden="true">oT</span>
-        <span>open<span class="brand-accent">Tally</span></span>
-      </a>
-
-      <nav aria-label="Primary">
-        <ul class="nav-links">
-          <li><a href="#downloads">Downloads</a></li>
-          <li><a href="#workflow">Workflow</a></li>
-          <li><a href="#compatibility">Compatibility</a></li>
-          <li><a href="#security">Security</a></li>
-          <li><a href="#faq">FAQ</a></li>
-        </ul>
-      </nav>
-
-      <div class="nav-actions">
-        <a class="nav-gh-link" href="https://github.com/Hootsworth/OpenTally">GitHub</a>
-        <a id="nav-download-btn" class="btn-nav-ink" href="#downloads">Download</a>
+  <div class="hero-art" aria-label="openTally workbench voucher preview">
+    <div class="bench" id="bench">
+      <div class="bench-top"><span>Sales Register · Batch #042</span><span class="state"><span class="sq y" id="st-sq"></span><span id="st-tx">Importing</span></span></div>
+      <div class="bench-body">
+        <div class="vh"><span>Voucher #INV-2026-0142 · Sales</span><span id="prov">invoices_q3.xlsx · Sheet1 · F142</span></div>
+        <table class="pv"><caption class="sr-only">Sample balanced sales voucher generated by openTally</caption>
+          <thead><tr><th scope="col">Ledger account</th><th scope="col">Type</th><th scope="col" class="num">Amount (INR)</th></tr></thead>
+          <tbody>
+            <tr tabindex="0" data-p="invoices_q3.xlsx · Sheet1 · F142"><td><span class="swap"><span class="raw">acme distrib pvt</span><span class="clean">Acme Distributors Pvt Ltd</span></span></td><td><span class="swap"><span class="raw">dr</span><span class="clean dr">Dr</span></span></td><td class="num"><span class="swap"><span class="raw">118000</span><span class="clean">1,18,000.00</span></span></td></tr>
+            <tr tabindex="0" data-p="invoices_q3.xlsx · Sheet1 · D142"><td><span class="swap"><span class="raw">sales gst18</span><span class="clean">Sales — GST 18%</span></span></td><td><span class="swap"><span class="raw">CR</span><span class="clean cr">Cr</span></span></td><td class="num"><span class="swap"><span class="raw">100000.0</span><span class="clean">1,00,000.00</span></span></td></tr>
+            <tr tabindex="0" data-p="invoices_q3.xlsx · Sheet1 · G142"><td><span class="swap"><span class="raw">cgst 9%</span><span class="clean">Output CGST 9%</span></span></td><td><span class="swap"><span class="raw">cr</span><span class="clean cr">Cr</span></span></td><td class="num"><span class="swap"><span class="raw">9000</span><span class="clean">9,000.00</span></span></td></tr>
+            <tr tabindex="0" data-p="invoices_q3.xlsx · Sheet1 · H142"><td><span class="swap"><span class="raw">sgst 9%</span><span class="clean">Output SGST 9%</span></span></td><td><span class="swap"><span class="raw">cr</span><span class="clean cr">Cr</span></span></td><td class="num"><span class="swap"><span class="raw">9000</span><span class="clean">9,000.00</span></span></td></tr>
+          </tbody></table>
+        <div class="tot"><div>Dr total<b id="t-dr">0.00</b></div><div>Cr total<b id="t-cr">0.00</b></div><div class="bal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5"/></svg>Dr = Cr</div></div>
+        <div class="bar"><i></i></div>
       </div>
     </div>
-  </header>
+    <div class="cap"><span>Hover a line to trace it to its source cell. Local SQLite · 50k rows in 0.55s</span><button type="button" id="replay">Replay</button></div>
+  </div>
+</section>
 
-  <main>
-    <!-- Hero -->
-    <section class="hero" aria-labelledby="main-content">
-      <div class="container hero-grid">
-        <div>
-          <div class="os-toolbar">
-            <div class="toggle-tabs" role="group" aria-label="Select operating system">
-              <button type="button" id="tab-windows" class="toggle-tab" aria-pressed="false" data-os="windows">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-                  <path d="M2 3.5 11 2.2v9.3H2V3.5Zm10-1.4L22 .7v10.8H12V2.1ZM2 12.5h9v9.3L2 20.5v-8Zm10 0h10v10.8l-10-1.4v-9.4Z"/>
-                </svg>
-                Windows
-              </button>
-              <button type="button" id="tab-macos" class="toggle-tab" aria-pressed="true" data-os="macos">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-                  <path d="M16.36 1.64c0 1.14-.46 2.24-1.2 3.04-.77.84-1.94 1.48-3.04 1.39-.14-1.1.4-2.25 1.13-3.01.79-.82 2.09-1.41 3.11-1.42Zm3.9 15.8c-.5 1.13-.74 1.63-1.39 2.63-.91 1.4-2.19 3.14-3.78 3.16-1.41.02-1.78-.92-3.7-.9-1.92.01-2.32.92-3.73.9-1.59-.02-2.8-1.6-3.71-2.99-2.55-3.88-2.82-8.43-1.25-10.85 1.11-1.72 2.86-2.73 4.5-2.73 1.67 0 2.72.92 4.1.92 1.34 0 2.15-.92 4.08-.92 1.46 0 3.01.79 4.12 2.16-3.62 1.98-3.03 7.14.76 8.6Z"/>
-                </svg>
-                macOS
-              </button>
-            </div>
-            <span id="os-detected-pill" class="detected-pill">
-              <span class="detected-dot" aria-hidden="true"></span>
-              <span id="os-detected-text">Detecting operating system…</span>
-            </span>
-          </div>
+<ul class="facts">
+  <li><h3><span class="sq" aria-hidden="true"></span>Exact decimal accounting</h3><p><code>rust_decimal</code> math and SQLite <code>TEXT</code> storage prevent floating-point rounding drift.</p></li>
+  <li><h3><span class="sq" aria-hidden="true"></span>Full cell provenance</h3><p>Trace every generated debit or credit line back to its source sheet, row, and column.</p></li>
+  <li><h3><span class="sq" aria-hidden="true"></span>Safe XML &amp; JSON posting</h3><p>Chunked batches, crash-safe uncertain recovery, XML file export fallback, and reconciliation diffs.</p></li>
+</ul>
 
-          <h1 id="main-content" tabindex="-1">Prepare &amp; reconcile Tally data with <span class="accent">zero drift</span></h1>
-          <p class="hero-sub">
-            Local-first desktop workbench built with Rust, SQLite, and Tauri 2. Turn messy CSV and Excel registers into balanced vouchers and post safely to Tally.
-          </p>
-
-          <ul class="check-list">
-            <li class="check-item">
-              <span class="check-bullet" aria-hidden="true">
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                  <path d="M3.2 8.5 6.4 11.7 12.8 4.5"/>
-                </svg>
-              </span>
-              <span><strong>Exact decimal accounting</strong> — <code>rust_decimal</code> math and SQLite <code>TEXT</code> storage prevent floating-point rounding drift.</span>
-            </li>
-            <li class="check-item">
-              <span class="check-bullet" aria-hidden="true">
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                  <path d="M3.2 8.5 6.4 11.7 12.8 4.5"/>
-                </svg>
-              </span>
-              <span><strong>Full cell provenance</strong> — Trace every generated debit or credit line directly back to its source sheet, row, and column.</span>
-            </li>
-            <li class="check-item">
-              <span class="check-bullet" aria-hidden="true">
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                  <path d="M3.2 8.5 6.4 11.7 12.8 4.5"/>
-                </svg>
-              </span>
-              <span><strong>Safe XML &amp; JSON posting</strong> — Chunked batches, crash-safe uncertain recovery, XML file export fallback, and reconciliation diffs.</span>
-            </li>
-          </ul>
-
-          <div class="hero-cta-row">
-            <a id="hero-download-btn" class="btn-primary" href="https://github.com/Hootsworth/OpenTally/releases/latest">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                <path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/>
-              </svg>
-              <span id="hero-download-label">Download openTally</span>
-            </a>
-            <a class="btn-outline" href="https://github.com/Hootsworth/OpenTally">View source on GitHub</a>
-          </div>
-
-          <div class="hero-meta">
-            <span id="hero-download-meta">v0.3.0 · Apache-2.0 · Choose Windows or macOS installer</span>
-            <a class="meta-link" href="#downloads">All platforms &amp; installers</a>
-          </div>
-        </div>
-
-        <div class="hero-media-frame" aria-label="openTally desktop workbench voucher preview">
-          <div class="workbench-card">
-            <div class="workbench-topbar">
-              <div class="window-dots" aria-hidden="true">
-                <span class="dot"></span>
-                <span class="dot"></span>
-                <span class="dot"></span>
-              </div>
-              <div class="workbench-title">Sales Register · Batch #042</div>
-              <div class="status-pills">
-                <span class="pill-success">Balanced</span>
-                <span class="pill-plum">Ready to Post</span>
-              </div>
-            </div>
-
-            <div class="workbench-body">
-              <div class="voucher-head">
-                <span class="voucher-name">Voucher #INV-2026-0142 · Sales</span>
-                <span class="voucher-prov">invoices_q3.xlsx · Row 142</span>
-              </div>
-
-              <table class="preview-table">
-                <caption class="sr-only">Sample balanced sales voucher generated by openTally</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Ledger Account</th>
-                    <th scope="col">Type</th>
-                    <th scope="col" class="num">Amount (INR)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>Acme Distributors Pvt Ltd</td>
-                    <td><span class="dr-tag">Dr</span></td>
-                    <td class="num">1,18,000.00</td>
-                  </tr>
-                  <tr>
-                    <td>Sales — GST 18%</td>
-                    <td><span class="dr-tag">Cr</span></td>
-                    <td class="num">1,00,000.00</td>
-                  </tr>
-                  <tr>
-                    <td>Output CGST 9%</td>
-                    <td><span class="dr-tag">Cr</span></td>
-                    <td class="num">9,000.00</td>
-                  </tr>
-                  <tr>
-                    <td>Output SGST 9%</td>
-                    <td><span class="dr-tag">Cr</span></td>
-                    <td class="num">9,000.00</td>
-                  </tr>
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <td>Totals Verified</td>
-                    <td>Dr = Cr</td>
-                    <td class="num">1,18,000.00</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </div>
-
-          <div class="capsule-row">
-            <div class="floating-capsule">
-              <span class="detected-dot" aria-hidden="true"></span>
-              <span>Local SQLite · 50k rows in 0.55s</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Downloads Section -->
-    <section id="downloads" class="section section-hairline" aria-labelledby="downloads-heading">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Desktop Installers</p>
-          <h2 id="downloads-heading">Download openTally for your desktop</h2>
-          <p class="section-lead">
-            Your operating system is detected automatically above. Pick your direct Windows or macOS installer below, or switch anytime.
-          </p>
-        </div>
-
-        <div class="release-status-banner" role="status" aria-live="polite">
-          <span id="release-status">Checking GitHub Releases for latest published v0.3.0 installers…</span>
-          <a class="meta-link" href="https://github.com/Hootsworth/OpenTally/releases">Open Releases on GitHub</a>
-        </div>
-
-        <div class="downloads-grid">
-          <article id="card-windows" class="card">
-            <div class="card-header-row">
-              <div class="card-icon" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-                  <path d="M2 3.5 11 2.2v9.3H2V3.5Zm10-1.4L22 .7v10.8H12V2.1ZM2 12.5h9v9.3L2 20.5v-8Zm10 0h10v10.8l-10-1.4v-9.4Z"/>
-                </svg>
-              </div>
-              <span id="badge-windows" class="badge-muted">Windows x64</span>
-            </div>
-            <h3>Windows Desktop</h3>
-            <p class="card-desc">
-              Native 64-bit Tauri desktop app packaged as a signed-ready Windows Installer (<code>.msi</code>) or NSIS setup (<code>.exe</code>). Ideal when Tally runs on the same PC.
-            </p>
-            <div class="card-actions">
-              <a id="btn-win-msi" class="btn-primary" href="https://github.com/Hootsworth/OpenTally/releases/latest">Download Windows (.msi)</a>
-              <a id="btn-win-exe" class="btn-outline" href="https://github.com/Hootsworth/OpenTally/releases/latest">NSIS Setup (.exe)</a>
-            </div>
-            <p class="card-req">Windows 10 / 11 (x86_64) · Connects to local Tally XML server on localhost:9000</p>
-          </article>
-
-          <article id="card-macos" class="card">
-            <div class="card-header-row">
-              <div class="card-icon" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-                  <path d="M16.36 1.64c0 1.14-.46 2.24-1.2 3.04-.77.84-1.94 1.48-3.04 1.39-.14-1.1.4-2.25 1.13-3.01.79-.82 2.09-1.41 3.11-1.42Zm3.9 15.8c-.5 1.13-.74 1.63-1.39 2.63-.91 1.4-2.19 3.14-3.78 3.16-1.41.02-1.78-.92-3.7-.9-1.92.01-2.32.92-3.73.9-1.59-.02-2.8-1.6-3.71-2.99-2.55-3.88-2.82-8.43-1.25-10.85 1.11-1.72 2.86-2.73 4.5-2.73 1.67 0 2.72.92 4.1.92 1.34 0 2.15-.92 4.08-.92 1.46 0 3.01.79 4.12 2.16-3.62 1.98-3.03 7.14.76 8.6Z"/>
-                </svg>
-              </div>
-              <span id="badge-macos" class="badge-muted">macOS .dmg</span>
-            </div>
-            <h3>macOS Desktop</h3>
-            <p class="card-desc">
-              Apple Silicon (<code>aarch64</code>) native <code>.dmg</code> bundle with WebKit UI and local SQLite persistence. Prepare, group, and export XML or post to Tally over LAN/VM.
-            </p>
-            <div class="card-actions">
-              <a id="btn-mac-arm" class="btn-primary" href="https://github.com/Hootsworth/OpenTally/releases/latest">Download macOS (.dmg)</a>
-              <a id="btn-mac-all" class="btn-outline" href="https://github.com/Hootsworth/OpenTally/releases">Intel &amp; All Releases</a>
-            </div>
-            <p class="card-req">macOS 12+ (Apple Silicon native) · Supports Tally XML file export &amp; private-LAN HTTP endpoints</p>
-          </article>
-        </div>
-
-        <div class="source-card">
-          <div class="source-header">
-            <div>
-              <h3>Linux &amp; Build from Source</h3>
-              <p class="card-desc">Linux packages (<code>.AppImage</code> / <code>.deb</code>) are configured in CI alongside Windows &amp; macOS, or you can build locally with Rust + Node 22:</p>
-            </div>
-            <div class="copy-row">
-              <span id="copy-status" class="copy-feedback" aria-live="polite"></span>
-              <button type="button" id="copy-build-cmd" class="btn-outline-sm">Copy commands</button>
-            </div>
-          </div>
-          <div class="code-shell">
-            <pre role="region" aria-label="Build from source commands" tabindex="0"><code id="build-commands">git clone https://github.com/Hootsworth/OpenTally.git
+<section id="downloads" class="s white" aria-labelledby="dl-h"><div class="wrap">
+  <div class="sh"><h2 id="dl-h" class="disp">Download openTally for your desktop</h2><p>Your operating system is detected automatically. Pick your direct Windows or macOS installer below, or switch anytime.</p></div>
+  <div class="dl">
+    <article id="card-windows" class="card">
+      <div class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 3.5 11 2.2v9.3H2V3.5Zm10-1.4L22 .7v10.8H12V2.1ZM2 12.5h9v9.3L2 20.5v-8Zm10 0h10v10.8l-10-1.4v-9.4Z"/></svg><span id="badge-windows" class="badge-muted">Windows x64</span></div>
+      <h3>Windows Desktop</h3>
+      <p class="d">Native 64-bit Tauri desktop app packaged as a signed-ready Windows Installer (<code>.msi</code>) or NSIS setup (<code>.exe</code>). Ideal when Tally runs on the same PC.</p>
+      <div class="acts"><a id="btn-win-msi" class="btn" href="https://github.com/Hootsworth/OpenTally/releases/latest">Download Windows (.msi)</a><a id="btn-win-exe" class="btn ghost" href="https://github.com/Hootsworth/OpenTally/releases/latest">NSIS Setup (.exe)</a></div>
+      <p class="req">Windows 10 / 11 (x86_64) · Connects to local Tally XML server on localhost:9000</p>
+    </article>
+    <article id="card-macos" class="card">
+      <div class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.36 1.64c0 1.14-.46 2.24-1.2 3.04-.77.84-1.94 1.48-3.04 1.39-.14-1.1.4-2.25 1.13-3.01.79-.82 2.09-1.41 3.11-1.42Zm3.9 15.8c-.5 1.13-.74 1.63-1.39 2.63-.91 1.4-2.19 3.14-3.78 3.16-1.41.02-1.78-.92-3.7-.9-1.92.01-2.32.92-3.73.9-1.59-.02-2.8-1.6-3.71-2.99-2.55-3.88-2.82-8.43-1.25-10.85 1.11-1.72 2.86-2.73 4.5-2.73 1.67 0 2.72.92 4.1.92 1.34 0 2.15-.92 4.08-.92 1.46 0 3.01.79 4.12 2.16-3.62 1.98-3.03 7.14.76 8.6Z"/></svg><span id="badge-macos" class="badge-muted">macOS .dmg</span></div>
+      <h3>macOS Desktop</h3>
+      <p class="d">Apple Silicon (<code>aarch64</code>) native <code>.dmg</code> bundle with WebKit UI and local SQLite persistence. Prepare, group, and export XML or post to Tally over LAN/VM.</p>
+      <div class="acts"><a id="btn-mac-arm" class="btn" href="https://github.com/Hootsworth/OpenTally/releases/latest">Download macOS (.dmg)</a><a id="btn-mac-all" class="btn ghost" href="https://github.com/Hootsworth/OpenTally/releases">Intel &amp; All Releases</a></div>
+      <p class="req">macOS 12+ (Apple Silicon native) · Supports Tally XML file export &amp; private-LAN HTTP endpoints</p>
+    </article>
+  </div>
+  <div class="rel" role="status" aria-live="polite"><span id="release-status">Checking GitHub Releases for latest published v0.3.0 installers…</span><a class="link" href="https://github.com/Hootsworth/OpenTally/releases">Open Releases on GitHub</a></div>
+  <div class="src">
+    <div><h3>Linux &amp; build from source</h3><p>Linux packages (<code>.AppImage</code> / <code>.deb</code>) are configured in CI alongside Windows &amp; macOS, or build locally with Rust + Node 22.</p></div>
+    <div><div class="cp"><span id="copy-status" aria-live="polite"></span><button type="button" id="copy-build-cmd" class="btn sm">Copy commands</button></div>
+    <pre role="region" aria-label="Build from source commands" tabindex="0"><code id="build-commands" style="background:none;padding:0">git clone https://github.com/Hootsworth/OpenTally.git
 cd OpenTally
 npm --prefix apps/desktop ci
-npm --prefix apps/desktop run tauri build</code></pre>
-          </div>
-        </div>
-      </div>
-    </section>
+npm --prefix apps/desktop run tauri build</code></pre></div>
+  </div>
+</div></section>
 
-    <!-- Metrics Strip -->
-    <section class="section section-hairline" aria-labelledby="metrics-heading">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Measured Guarantees</p>
-          <h2 id="metrics-heading">Engineered for deterministic accounting speed</h2>
-        </div>
+<section class="s" aria-labelledby="m-h"><div class="wrap">
+  <div class="sh"><h2 id="m-h" class="disp">Engineered for deterministic accounting speed</h2></div>
+  <div class="stats">
+    <article class="stat a" id="speed">
+      <p class="big">0.55s</p><h3>50,000 CSV rows</h3>
+      <p>Release benchmark on Apple M5, split by stage.</p>
+      <div class="seq" aria-hidden="true"><i style="flex:8.3;background:var(--ink)"></i><i style="flex:10.1;background:var(--green)"></i><i style="flex:81.6;background:var(--yellow)"></i></div>
+      <div class="lg"><div style="--c:var(--ink)"><span>Parse</span><b>0.046s</b></div><div style="--c:var(--green)"><span>Normalise</span><b>0.056s</b></div><div style="--c:var(--yellow)"><span>Group + validate</span><b>0.452s</b></div></div>
+    </article>
+    <article class="stat b">
+      <p class="big">0</p><h3>Binary floats for money</h3>
+      <p>Every amount, tax rate, and quantity uses <code style="background:rgba(255,255,255,.15)">rust_decimal</code> + SQLite <code style="background:rgba(255,255,255,.15)">TEXT</code> storage. Add ₹0.10 repeatedly and compare:</p>
+      <div class="drift" aria-live="off"><div><span>Rows added</span><span id="d-n">0</span></div><div class="f"><span>Binary float</span><span id="d-f">0.0000000000</span></div><div class="x"><span>openTally</span><span id="d-x">0.0000000000</span></div></div>
+      <button type="button" id="d-run">Run again</button>
+    </article>
+    <article class="stat">
+      <p class="big">100%</p><h3>Local-first SQLite</h3>
+      <p>Zero cloud accounts, zero telemetry, and full offline file-export fallback.</p>
+      <dl class="rows"><div><dt>Cloud accounts</dt><dd>0</dd></div><div><dt>Telemetry</dt><dd>0</dd></div><div><dt>Offline XML export</dt><dd>Built in</dd></div></dl>
+    </article>
+  </div>
+</div></section>
 
-        <div class="stats-grid">
-          <article class="stat-card">
-            <p class="stat-number">0.55s</p>
-            <h3 class="stat-label">50,000 CSV Rows</h3>
-            <p class="stat-note">Release benchmark on Apple M5: 0.046s parse, 0.056s normalise, 0.452s group + validate.</p>
-          </article>
+<section id="workflow" class="s dark" aria-labelledby="w-h"><div class="wrap">
+  <div class="sh"><h2 id="w-h" class="disp">From messy spreadsheets to reconciled vouchers</h2><p>Every step writes deterministic records to local SQLite so you can review, resume, and audit before anything reaches Tally.</p></div>
+  <div class="pipe" id="pipe">
+    <article class="step" style="--n:0"><p class="n">1</p><h3>Import Studio &amp; Profiles</h3><p>Ingest CSV, TSV, XLSX, XLS, and ODS spreadsheets with encoding detection, row-index provenance, and reusable column mapping profiles.</p></article>
+    <article class="step" style="--n:1"><p class="n">2</p><h3>Grouping &amp; Accounting</h3><p>Group multi-line Sales, Purchase, Receipt, Payment, Journal, Contra, and Note vouchers with GST tax splits, round-off, and debit = credit balance checks.</p></article>
+    <article class="step" style="--n:2"><p class="n">3</p><h3>Validation &amp; Masters</h3><p>Run 11 validation categories separating blockers from warnings, with advisory fuzzy matching against cached Tally Ledgers, Stock Items, and Units.</p></article>
+    <article class="step" style="--n:3"><p class="n">4</p><h3>Safe Posting &amp; Reconcile</h3><p>Post in chunked XML or JSON batches with explicit <code style="background:rgba(255,255,255,.15)">Uncertain</code> recovery, export Tally XML for offline import, and diff local vs. Tally vouchers.</p></article>
+  </div>
+</div></section>
 
-          <article class="stat-card">
-            <p class="stat-number">0</p>
-            <h3 class="stat-label">Binary Floats for Money</h3>
-            <p class="stat-note">Every amount, tax rate, and quantity uses <code>rust_decimal</code> + SQLite <code>TEXT</code> storage.</p>
-          </article>
+<section id="compatibility" class="s white"><div class="wrap split">
+  <div class="tw"><table class="ct">
+    <caption>Tally version compatibility (XML baseline + capability-gated JSON)</caption>
+    <thead><tr><th scope="col">Tally edition</th><th scope="col">Transport modes</th><th scope="col">Verification status</th></tr></thead>
+    <tbody>
+      <tr><td>TallyPrime 7.x</td><td>XML HTTP (baseline), Tally XML file export, capability-gated JSON beta</td><td><span class="warn">Mock &amp; fixture verified; live verification open</span></td></tr>
+      <tr><td>TallyPrime 1.x – 6.x</td><td>XML HTTP (localhost / private LAN) &amp; Tally XML file export</td><td><span class="warn">Mock &amp; fixture verified; live verification open</span></td></tr>
+      <tr><td>Tally.ERP 9 (6.x)</td><td>XML HTTP (localhost / private LAN) &amp; Tally XML file export</td><td><span class="warn">Mock &amp; fixture verified; live verification open</span></td></tr>
+    </tbody></table></div>
+  <aside id="security" class="sec" aria-labelledby="sec-h">
+    <span class="tag">Apache-2.0</span>
+    <h2 id="sec-h">Built-in safety &amp; privacy</h2>
+    <ul>
+      <li><strong>Private-host boundary checks</strong>Tally endpoints restrict traffic to localhost and private RFC-1918 networks unless explicitly permitted.</li>
+      <li><strong>XML / XXE &amp; formula-injection safety</strong>Strict XML entity rejection and formula neutralization on exported CSV/Excel error reports.</li>
+      <li><strong>Zero cloud lock-in</strong>All ledgers, mapping profiles, vouchers, and posting receipts stay in local SQLite on your disk.</li>
+    </ul>
+    <p class="req">Full documentation: <a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/COMPATIBILITY.md">Compatibility</a> and <a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/THREAT_MODEL.md">Threat Model</a></p>
+  </aside>
+</div></section>
 
-          <article class="stat-card">
-            <p class="stat-number">100%</p>
-            <h3 class="stat-label">Local-First SQLite</h3>
-            <p class="stat-note">Zero cloud accounts, zero telemetry, and full offline file-export fallback.</p>
-          </article>
-        </div>
-      </div>
-    </section>
+<section id="faq" class="s" aria-labelledby="f-h"><div class="wrap">
+  <div class="sh"><h2 id="f-h" class="disp">Common setup &amp; compatibility answers</h2></div>
+  <div class="faq">
+    <details name="faq"><summary>Does openTally send accounting data to any cloud server?</summary><p>No. openTally runs 100% locally inside a Tauri 2 desktop shell backed by a local SQLite database. The only outbound network requests it makes are to the Tally HTTP server address you configure (such as <code>127.0.0.1:9000</code> or your LAN server).</p></details>
+    <details name="faq"><summary>Which Windows and macOS versions are supported?</summary><p>Windows installers target Windows 10 and 11 (64-bit <code>x86_64</code>) via <code>.msi</code> and NSIS <code>.exe</code>. macOS builds target Apple Silicon (<code>aarch64</code>) on macOS 12+ via <code>.dmg</code>, with full details on GitHub Releases.</p></details>
+    <details name="faq"><summary>Can I use openTally without connecting directly to Tally over HTTP?</summary><p>Yes. You can import spreadsheets, configure column profiles, group and validate vouchers locally, and export Tally-compatible XML import files or review spreadsheets without an active HTTP connection to Tally.</p></details>
+    <details name="faq"><summary>How does openTally handle disconnects or timeouts mid-batch?</summary><p>Chunked batches assign deterministic GUIDs and checkpoint each chunk in SQLite. If Tally drops a connection or returns truncated XML, openTally marks the chunk <code>Uncertain</code> rather than blindly retrying and creating duplicates, then lets you reconcile before resuming.</p></details>
+    <details name="faq"><summary>What if prebuilt installers are not listed on GitHub Releases yet?</summary><p>The repository ships a GitHub Actions release workflow (<code>.github/workflows/release.yml</code>) that builds Windows, macOS, and Linux bundles when a version tag (<code>v*</code>) is pushed. Until a tag is published, download buttons link to GitHub Releases and you can build from source with the commands above.</p></details>
+  </div>
+</div></section>
 
-    <!-- Workflow Pipeline -->
-    <section id="workflow" class="section section-hairline" aria-labelledby="workflow-heading">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Four-Stage Pipeline</p>
-          <h2 id="workflow-heading">From messy spreadsheets to reconciled vouchers</h2>
-          <p class="section-lead">
-            Every step writes deterministic records to local SQLite so you can review, resume, and audit before anything reaches Tally.
-          </p>
-        </div>
+<section class="cta" aria-labelledby="c-h"><div class="wrap">
+  <h2 id="c-h" class="disp">Ready for calmer Tally imports?</h2>
+  <p>Download the local-first desktop app for Windows or macOS, inspect the Rust &amp; SQLite architecture, and keep every voucher traceable.</p>
+  <div class="cta-row"><a id="cta-download-btn" class="btn" href="https://github.com/Hootsworth/OpenTally/releases/latest"><span id="cta-download-label">Download openTally</span></a><a class="btn ghost" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/USER_GUIDE.md">Read User Guide</a></div>
+</div></section>
+</main>
 
-        <div class="workflow-grid">
-          <article class="card">
-            <span class="step-badge">01</span>
-            <h3 class="card-title-sm">Import Studio &amp; Profiles</h3>
-            <p class="card-desc">
-              Ingest CSV, TSV, XLSX, XLS, and ODS spreadsheets with encoding detection, row-index provenance, and reusable column mapping profiles.
-            </p>
-          </article>
+<footer><div class="wrap">
+  <div class="ft"><a class="brand" href="#top" aria-label="openTally back to top"><span class="mark" aria-hidden="true">oT</span><span>open<b>Tally</b></span></a>
+  <ul><li><a class="link" href="https://github.com/Hootsworth/OpenTally">Repository</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/releases">Releases</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/ARCHITECTURE.md">Architecture</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/COMPATIBILITY.md">Compatibility</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/THREAT_MODEL.md">Threat Model</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/USER_GUIDE.md">User Guide</a></li></ul></div>
+  <div class="fb"><span>Apache-2.0 License · openTally Desktop Workbench</span><span>Built with Rust, SQLite &amp; Tauri 2 · Independent open-source project</span></div>
+</div></footer>
 
-          <article class="card">
-            <span class="step-badge">02</span>
-            <h3 class="card-title-sm">Grouping &amp; Accounting</h3>
-            <p class="card-desc">
-              Group multi-line Sales, Purchase, Receipt, Payment, Journal, Contra, and Note vouchers with GST tax splits, round-off, and debit = credit balance checks.
-            </p>
-          </article>
-
-          <article class="card">
-            <span class="step-badge">03</span>
-            <h3 class="card-title-sm">Validation &amp; Masters</h3>
-            <p class="card-desc">
-              Run 11 validation categories separating blockers from warnings, with advisory fuzzy matching against cached Tally Ledgers, Stock Items, and Units.
-            </p>
-          </article>
-
-          <article class="card">
-            <span class="step-badge">04</span>
-            <h3 class="card-title-sm">Safe Posting &amp; Reconcile</h3>
-            <p class="card-desc">
-              Post in chunked XML or JSON batches with explicit <code>Uncertain</code> recovery, export Tally XML for offline import, and diff local vs. Tally vouchers.
-            </p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Compatibility & Security -->
-    <section id="compatibility" class="section section-hairline" aria-labelledby="compat-heading">
-      <div class="container split-grid">
-        <div class="table-card">
-          <table class="compat-table">
-            <caption>Tally Version Compatibility Matrix (XML baseline + capability-gated JSON)</caption>
-            <thead>
-              <tr>
-                <th scope="col">Tally Edition</th>
-                <th scope="col">Transport Modes</th>
-                <th scope="col">Verification Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>TallyPrime 7.x</td>
-                <td>XML HTTP (baseline), Tally XML file export, capability-gated JSON beta</td>
-                <td><span class="pill-warn">Mock &amp; fixture verified; live verification open</span></td>
-              </tr>
-              <tr>
-                <td>TallyPrime 1.x – 6.x</td>
-                <td>XML HTTP (localhost / private LAN) &amp; Tally XML file export</td>
-                <td><span class="pill-warn">Mock &amp; fixture verified; live verification open</span></td>
-              </tr>
-              <tr>
-                <td>Tally.ERP 9 (6.x)</td>
-                <td>XML HTTP (localhost / private LAN) &amp; Tally XML file export</td>
-                <td><span class="pill-warn">Mock &amp; fixture verified; live verification open</span></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <aside id="security" class="card" aria-labelledby="security-heading">
-          <div class="card-header-row">
-            <h2 id="security-heading">Built-in safety &amp; privacy</h2>
-            <span class="badge-plum">Apache-2.0</span>
-          </div>
-          <ul class="security-list">
-            <li>
-              <strong>Private-host boundary checks</strong>
-              Tally endpoints restrict traffic to localhost and private RFC-1918 networks unless explicitly permitted.
-            </li>
-            <li>
-              <strong>XML / XXE &amp; formula-injection safety</strong>
-              Strict XML entity rejection and formula neutralization on exported CSV/Excel error reports.
-            </li>
-            <li>
-              <strong>Zero cloud lock-in</strong>
-              All ledgers, mapping profiles, vouchers, and posting receipts stay in local SQLite on your disk.
-            </li>
-          </ul>
-          <p class="card-req">
-            Full documentation:
-            <a class="meta-link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/COMPATIBILITY.md">Compatibility</a> ·
-            <a class="meta-link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/THREAT_MODEL.md">Threat Model</a>
-          </p>
-        </aside>
-      </div>
-    </section>
-
-    <!-- FAQ -->
-    <section id="faq" class="section section-hairline" aria-labelledby="faq-heading">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Frequently Asked Questions</p>
-          <h2 id="faq-heading">Common setup &amp; compatibility answers</h2>
-        </div>
-
-        <div class="faq-list">
-          <details name="faq">
-            <summary>Does openTally send accounting data to any cloud server?</summary>
-            <p class="faq-answer">
-              No. openTally runs 100% locally inside a Tauri 2 desktop shell backed by a local SQLite database. The only outbound network requests openTally makes are to the Tally HTTP server address you configure (such as <code>127.0.0.1:9000</code> or your LAN server).
-            </p>
-          </details>
-
-          <details name="faq">
-            <summary>Which Windows and macOS versions are supported?</summary>
-            <p class="faq-answer">
-              Windows installers target Windows 10 and Windows 11 (64-bit <code>x86_64</code>) via <code>.msi</code> and NSIS <code>.exe</code>. macOS builds target Apple Silicon (<code>aarch64</code>) on macOS 12+ via <code>.dmg</code>, with full workflow details available on GitHub Releases.
-            </p>
-          </details>
-
-          <details name="faq">
-            <summary>Can I use openTally without connecting directly to Tally over HTTP?</summary>
-            <p class="faq-answer">
-              Yes. You can import spreadsheets, configure column profiles, group and validate vouchers locally, and export Tally-compatible XML import files or review spreadsheets without an active HTTP connection to Tally.
-            </p>
-          </details>
-
-          <details name="faq">
-            <summary>How does openTally handle disconnects or timeouts mid-batch?</summary>
-            <p class="faq-answer">
-              Chunked batches assign deterministic GUIDs and checkpoint each chunk in SQLite. If Tally drops a connection or returns truncated XML, openTally marks the chunk <code>Uncertain</code> rather than blindly retrying and creating duplicates, then lets you reconcile before resuming.
-            </p>
-          </details>
-
-          <details name="faq">
-            <summary>What if prebuilt installers are not listed on GitHub Releases yet?</summary>
-            <p class="faq-answer">
-              The repository ships a GitHub Actions release workflow (<code>.github/workflows/release.yml</code>) that builds Windows, macOS, and Linux bundles automatically when a version tag (<code>v*</code>) is pushed. Until a tag is published, download buttons link to GitHub Releases and you can build directly from source with the commands above.
-            </p>
-          </details>
-        </div>
-      </div>
-    </section>
-
-    <!-- Bottom CTA Band -->
-    <section class="section" aria-labelledby="bottom-cta-heading">
-      <div class="container">
-        <div class="cta-band-pink">
-          <span class="badge-new">Open Source</span>
-          <h2 id="bottom-cta-heading">Ready for calmer Tally imports?</h2>
-          <p>
-            Download the local-first desktop app for Windows or macOS, inspect the Rust &amp; SQLite architecture, and keep every voucher traceable.
-          </p>
-          <div class="hero-cta-row">
-            <a id="cta-download-btn" class="btn-primary" href="https://github.com/Hootsworth/OpenTally/releases/latest">
-              <span id="cta-download-label">Download openTally</span>
-            </a>
-            <a class="btn-outline" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/USER_GUIDE.md">Read User Guide</a>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-top">
-        <a class="brand" href="#top" aria-label="openTally back to top">
-          <span class="brand-mark" aria-hidden="true">oT</span>
-          <span>open<span class="brand-accent">Tally</span></span>
-        </a>
-
-        <ul class="footer-links">
-          <li><a href="https://github.com/Hootsworth/OpenTally">Repository</a></li>
-          <li><a href="https://github.com/Hootsworth/OpenTally/releases">Releases</a></li>
-          <li><a href="https://github.com/Hootsworth/OpenTally/blob/main/docs/ARCHITECTURE.md">Architecture</a></li>
-          <li><a href="https://github.com/Hootsworth/OpenTally/blob/main/docs/COMPATIBILITY.md">Compatibility</a></li>
-          <li><a href="https://github.com/Hootsworth/OpenTally/blob/main/docs/THREAT_MODEL.md">Threat Model</a></li>
-          <li><a href="https://github.com/Hootsworth/OpenTally/blob/main/docs/USER_GUIDE.md">User Guide</a></li>
-        </ul>
-      </div>
-
-      <div class="footer-bottom">
-        <span>Apache-2.0 License · openTally Desktop Workbench</span>
-        <span>Built with Rust, SQLite &amp; Tauri 2 · Independent open-source project</span>
-      </div>
-    </div>
-  </footer>
-
-  <script>
-    (function () {
-      "use strict";
-
-      var RELEASES_LATEST_URL = "https://github.com/Hootsworth/OpenTally/releases/latest";
-      var RELEASES_ALL_URL = "https://github.com/Hootsworth/OpenTally/releases";
-      var API_LATEST_URL = "https://api.github.com/repos/Hootsworth/OpenTally/releases/latest";
-
-      var state = {
-        detectedOs: "other",
-        selectedOs: "windows",
-        macArch: "apple-silicon",
-        releaseVersion: "v0.3.0",
-        eventsWired: false,
-        assets: {
-          winMsi: RELEASES_LATEST_URL,
-          winExe: RELEASES_LATEST_URL,
-          macArm: RELEASES_LATEST_URL,
-          macIntel: RELEASES_ALL_URL,
-          releaseFound: false
-        }
-      };
-
-      function detectPlatform(nav) {
-        var source = nav || (typeof navigator !== "undefined" ? navigator : {});
-        var platform = "";
-        if (source.userAgentData && typeof source.userAgentData.platform === "string") {
-          platform = source.userAgentData.platform;
-        }
-        var legacyPlatform = typeof source.platform === "string" ? source.platform : "";
-        var ua = typeof source.userAgent === "string" ? source.userAgent : "";
-        var combined = (platform + " " + legacyPlatform + " " + ua).toLowerCase();
-
-        if (/iphone|ipad|ipod|android/.test(combined)) {
-          return "other";
-        }
-        if (/win/.test(platform.toLowerCase()) || /win/.test(legacyPlatform.toLowerCase()) || /windows/.test(ua.toLowerCase())) {
-          return "windows";
-        }
-        if (/mac/.test(combined)) {
-          return "macos";
-        }
-        return "other";
-      }
-
-      function getDownloadForOs(os) {
-        if (os === "macos") {
-          return {
-            url: state.assets.macArm,
-            buttonText: "Download for macOS (.dmg)",
-            metaText: state.releaseVersion + " · Apple Silicon (aarch64) .dmg · Intel also on GitHub Releases"
-          };
-        }
-        return {
-          url: state.assets.winMsi,
-          buttonText: "Download for Windows (.msi)",
-          metaText: state.releaseVersion + " · Windows 10/11 64-bit (.msi) · NSIS .exe also available"
-        };
-      }
-
-      function renderUI() {
-        var tabWin = document.getElementById("tab-windows");
-        var tabMac = document.getElementById("tab-macos");
-        var heroBtn = document.getElementById("hero-download-btn");
-        var heroLabel = document.getElementById("hero-download-label");
-        var heroMeta = document.getElementById("hero-download-meta");
-        var navBtn = document.getElementById("nav-download-btn");
-        var ctaBtn = document.getElementById("cta-download-btn");
-        var ctaLabel = document.getElementById("cta-download-label");
-        var detectedText = document.getElementById("os-detected-text");
-        var cardWin = document.getElementById("card-windows");
-        var cardMac = document.getElementById("card-macos");
-        var badgeWin = document.getElementById("badge-windows");
-        var badgeMac = document.getElementById("badge-macos");
-        var btnWinMsi = document.getElementById("btn-win-msi");
-        var btnWinExe = document.getElementById("btn-win-exe");
-        var btnMacArm = document.getElementById("btn-mac-arm");
-        var btnMacAll = document.getElementById("btn-mac-all");
-
-        var isWin = state.selectedOs === "windows";
-        var isMac = state.selectedOs === "macos";
-
-        if (tabWin) tabWin.setAttribute("aria-pressed", isWin ? "true" : "false");
-        if (tabMac) tabMac.setAttribute("aria-pressed", isMac ? "true" : "false");
-
-        if (detectedText) {
-          if (state.detectedOs === "windows") {
-            detectedText.textContent = "Auto-detected: Windows (64-bit)";
-          } else if (state.detectedOs === "macos") {
-            detectedText.textContent = state.macArch === "intel"
-              ? "Auto-detected: macOS (Intel)"
-              : "Auto-detected: macOS (Apple Silicon)";
-          } else {
-            detectedText.textContent = "Platform preview — select Windows or macOS";
-          }
-        }
-
-        var active = getDownloadForOs(state.selectedOs);
-        if (heroBtn) heroBtn.setAttribute("href", active.url);
-        if (heroLabel) heroLabel.textContent = active.buttonText;
-        if (heroMeta) heroMeta.textContent = active.metaText;
-        if (navBtn) navBtn.setAttribute("href", state.assets.releaseFound ? active.url : "#downloads");
-        if (ctaBtn) ctaBtn.setAttribute("href", active.url);
-        if (ctaLabel) ctaLabel.textContent = active.buttonText;
-
-        if (cardWin) cardWin.classList.toggle("is-detected", state.detectedOs === "windows" || (state.detectedOs === "other" && isWin));
-        if (cardMac) cardMac.classList.toggle("is-detected", state.detectedOs === "macos" || (state.detectedOs === "other" && isMac));
-
-        if (badgeWin) {
-          if (state.detectedOs === "windows") {
-            badgeWin.className = "badge-plum";
-            badgeWin.textContent = "Recommended for you";
-          } else {
-            badgeWin.className = "badge-muted";
-            badgeWin.textContent = "Windows x64";
-          }
-        }
-
-        if (badgeMac) {
-          if (state.detectedOs === "macos") {
-            badgeMac.className = "badge-plum";
-            badgeMac.textContent = "Recommended for you";
-          } else {
-            badgeMac.className = "badge-muted";
-            badgeMac.textContent = "macOS .dmg";
-          }
-        }
-
-        if (btnWinMsi) btnWinMsi.setAttribute("href", state.assets.winMsi);
-        if (btnWinExe) btnWinExe.setAttribute("href", state.assets.winExe);
-        if (btnMacArm) btnMacArm.setAttribute("href", state.assets.macArm);
-        if (btnMacAll) btnMacAll.setAttribute("href", state.assets.macIntel);
-      }
-
-      function selectPlatform(os) {
-        if (os !== "windows" && os !== "macos") return;
-        state.selectedOs = os;
-        renderUI();
-      }
-
-      function applyReleasePayload(release) {
-        var releaseStatus = document.getElementById("release-status");
-        if (!release || !Array.isArray(release.assets) || release.assets.length === 0) {
-          state.assets.releaseFound = false;
-          state.assets.winMsi = RELEASES_ALL_URL;
-          state.assets.winExe = RELEASES_ALL_URL;
-          state.assets.macArm = RELEASES_ALL_URL;
-          state.assets.macIntel = RELEASES_ALL_URL;
-          if (releaseStatus) {
-            releaseStatus.textContent = "Prebuilt installers publish automatically on GitHub Releases when a release tag is cut — or build from source below.";
-          }
-          renderUI();
-          return;
-        }
-
-        var tag = typeof release.tag_name === "string" && release.tag_name ? release.tag_name : "v0.3.0";
-        state.releaseVersion = tag;
-        var fallback = typeof release.html_url === "string" ? release.html_url : RELEASES_LATEST_URL;
-
-        var msi = release.assets.find(function (a) { return /\.msi$/i.test(a.name || ""); });
-        var exe = release.assets.find(function (a) { return /\.exe$/i.test(a.name || ""); });
-        var dmgArm = release.assets.find(function (a) { return /(aarch64|arm64).*\.dmg$/i.test(a.name || ""); })
-          || release.assets.find(function (a) { return /\.dmg$/i.test(a.name || "") && !/(x64|x86_64|intel)/i.test(a.name || ""); });
-        var dmgIntel = release.assets.find(function (a) { return /(x64|x86_64|intel).*\.dmg$/i.test(a.name || ""); });
-
-        state.assets.winMsi = msi && msi.browser_download_url ? msi.browser_download_url : fallback;
-        state.assets.winExe = exe && exe.browser_download_url ? exe.browser_download_url : fallback;
-        state.assets.macArm = dmgArm && dmgArm.browser_download_url ? dmgArm.browser_download_url : fallback;
-        state.assets.macIntel = dmgIntel && dmgIntel.browser_download_url ? dmgIntel.browser_download_url : RELEASES_ALL_URL;
-        state.assets.releaseFound = Boolean(msi || exe || dmgArm);
-
-        if (releaseStatus) {
-          releaseStatus.textContent = state.assets.releaseFound
-            ? "Latest release " + tag + " detected from GitHub Releases — direct Windows & macOS installers linked below."
-            : "Release " + tag + " found on GitHub Releases — view all packaged assets on GitHub.";
-        }
-        renderUI();
-      }
-
-      function fetchLatestRelease(customFetch) {
-        var fetchImpl = customFetch || (typeof fetch === "function" ? fetch : null);
-        if (!fetchImpl) {
-          applyReleasePayload(null);
-          return Promise.resolve();
-        }
-        return fetchImpl(API_LATEST_URL, {
-          headers: { Accept: "application/vnd.github+json" }
-        })
-          .then(function (resp) {
-            if (!resp || !resp.ok) {
-              throw new Error("Release not available");
-            }
-            return resp.json();
-          })
-          .then(function (data) {
-            applyReleasePayload(data);
-          })
-          .catch(function () {
-            applyReleasePayload(null);
-          });
-      }
-
-      function init(options) {
-        var opts = options || {};
-        var nav = opts.navigator || (typeof navigator !== "undefined" ? navigator : {});
-        state.detectedOs = detectPlatform(nav);
-        state.selectedOs = state.detectedOs === "macos" ? "macos" : "windows";
-        state.macArch = "apple-silicon";
-
-        if (state.detectedOs === "macos" && nav.userAgentData && typeof nav.userAgentData.getHighEntropyValues === "function") {
-          nav.userAgentData.getHighEntropyValues(["architecture"]).then(function (hints) {
-            if (hints && hints.architecture && hints.architecture.toLowerCase() === "x86") {
-              state.macArch = "intel";
-              renderUI();
-            }
-          }).catch(function () {});
-        }
-
-        wireEvents();
-        renderUI();
-
-        if (!opts.skipFetch) {
-          fetchLatestRelease(opts.fetchFn);
-        }
-      }
-
-      function wireEvents() {
-        if (state.eventsWired) return;
-        var tabWin = document.getElementById("tab-windows");
-        var tabMac = document.getElementById("tab-macos");
-        var copyBtn = document.getElementById("copy-build-cmd");
-        var copyStatus = document.getElementById("copy-status");
-        var codeBlock = document.getElementById("build-commands");
-
-        if (tabWin) {
-          tabWin.addEventListener("click", function () {
-            selectPlatform("windows");
-          });
-        }
-        if (tabMac) {
-          tabMac.addEventListener("click", function () {
-            selectPlatform("macos");
-          });
-        }
-        if (copyBtn && codeBlock) {
-          copyBtn.addEventListener("click", function () {
-            var text = codeBlock.textContent || "";
-            if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-              navigator.clipboard.writeText(text).then(function () {
-                if (copyStatus) copyStatus.textContent = "Copied!";
-              }).catch(function () {
-                if (copyStatus) copyStatus.textContent = "Copy failed";
-              });
-            } else if (copyStatus) {
-              copyStatus.textContent = "Select text to copy";
-            }
-          });
-        }
-        if (tabWin || tabMac || copyBtn) {
-          state.eventsWired = true;
-        }
-      }
-
-      window.openTallyLanding = {
-        detectPlatform: detectPlatform,
-        selectPlatform: selectPlatform,
-        applyReleasePayload: applyReleasePayload,
-        fetchLatestRelease: fetchLatestRelease,
-        init: init,
-        getState: function () { return state; }
-      };
-
-      if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", function () {
-          wireEvents();
-          init();
-        });
-      } else {
-        wireEvents();
-        init();
-      }
-    })();
-  </script>
+<script>
+(function(){"use strict";
+var $=function(i){return document.getElementById(i)},RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+var ALL="https://github.com/Hootsworth/OpenTally/releases",LATEST=ALL+"/latest",API="https://api.github.com/repos/Hootsworth/OpenTally/releases/latest";
+var S={detectedOs:"other",selectedOs:"windows",macArch:"apple-silicon",releaseVersion:"v0.3.0",assets:{winMsi:LATEST,winExe:LATEST,macArm:LATEST,macIntel:ALL,releaseFound:false}};
+function detectPlatform(n){n=n||navigator;var p=(n.userAgentData&&n.userAgentData.platform)||"",l=n.platform||"",u=n.userAgent||"",c=(p+" "+l+" "+u).toLowerCase();
+ if(/iphone|ipad|ipod|android/.test(c))return"other";if(/win/.test(p.toLowerCase())||/win/.test(l.toLowerCase())||/windows/.test(u.toLowerCase()))return"windows";return/mac/.test(c)?"macos":"other"}
+function dlFor(os){return os==="macos"?{url:S.assets.macArm,t:"Download for macOS (.dmg)",m:S.releaseVersion+" · Apple Silicon (aarch64) .dmg · Intel also on GitHub Releases"}:{url:S.assets.winMsi,t:"Download for Windows (.msi)",m:S.releaseVersion+" · Windows 10/11 64-bit (.msi) · NSIS .exe also available"}}
+function render(){var w=S.selectedOs==="windows",m=S.selectedOs==="macos",a=dlFor(S.selectedOs);
+ $("tab-windows").setAttribute("aria-pressed",w);$("tab-macos").setAttribute("aria-pressed",m);$("seg").dataset.os=S.selectedOs==="macos"?"macos":"windows";
+ $("os-detected-text").textContent=S.detectedOs==="windows"?"Auto-detected: Windows (64-bit)":S.detectedOs==="macos"?(S.macArch==="intel"?"Auto-detected: macOS (Intel)":"Auto-detected: macOS (Apple Silicon)"):"Platform preview — select Windows or macOS";
+ $("hero-download-btn").href=a.url;$("hero-download-label").textContent=a.t;$("hero-download-meta").textContent=a.m;
+ $("nav-download-btn").href=S.assets.releaseFound?a.url:"#downloads";$("cta-download-btn").href=a.url;$("cta-download-label").textContent=a.t;
+ $("card-windows").classList.toggle("is-detected",S.detectedOs==="windows"||(S.detectedOs==="other"&&w));
+ $("card-macos").classList.toggle("is-detected",S.detectedOs==="macos"||(S.detectedOs==="other"&&m));
+ var bw=$("badge-windows"),bm=$("badge-macos");bw.className=S.detectedOs==="windows"?"badge-plum":"badge-muted";bw.textContent=S.detectedOs==="windows"?"Recommended for you":"Windows x64";
+ bm.className=S.detectedOs==="macos"?"badge-plum":"badge-muted";bm.textContent=S.detectedOs==="macos"?"Recommended for you":"macOS .dmg";
+ $("btn-win-msi").href=S.assets.winMsi;$("btn-win-exe").href=S.assets.winExe;$("btn-mac-arm").href=S.assets.macArm;$("btn-mac-all").href=S.assets.macIntel}
+function selectPlatform(os){if(os==="windows"||os==="macos"){S.selectedOs=os;render()}}
+function applyReleasePayload(r){var el=$("release-status"),A=S.assets;
+ if(!r||!Array.isArray(r.assets)||!r.assets.length){A.releaseFound=false;A.winMsi=A.winExe=A.macArm=A.macIntel=ALL;el.textContent="Prebuilt installers publish automatically on GitHub Releases when a release tag is cut — or build from source below.";render();return}
+ S.releaseVersion=r.tag_name||"v0.3.0";var fb=r.html_url||LATEST,f=function(re){return r.assets.find(function(x){return re.test(x.name||"")})},
+ msi=f(/\.msi$/i),exe=f(/\.exe$/i),arm=f(/(aarch64|arm64).*\.dmg$/i)||r.assets.find(function(x){return/\.dmg$/i.test(x.name||"")&&!/(x64|x86_64|intel)/i.test(x.name||"")}),intel=f(/(x64|x86_64|intel).*\.dmg$/i),u=function(x,d){return x&&x.browser_download_url?x.browser_download_url:d};
+ A.winMsi=u(msi,fb);A.winExe=u(exe,fb);A.macArm=u(arm,fb);A.macIntel=u(intel,ALL);A.releaseFound=!!(msi||exe||arm);
+ el.textContent=A.releaseFound?"Latest release "+S.releaseVersion+" detected from GitHub Releases — direct Windows & macOS installers linked below.":"Release "+S.releaseVersion+" found on GitHub Releases — view all packaged assets on GitHub.";render()}
+function fetchLatestRelease(fn){fn=fn||(typeof fetch==="function"?fetch:null);if(!fn){applyReleasePayload(null);return Promise.resolve()}
+ return fn(API,{headers:{Accept:"application/vnd.github+json"}}).then(function(r){if(!r||!r.ok)throw 0;return r.json()}).then(applyReleasePayload).catch(function(){applyReleasePayload(null)})}
+/* hero voucher sequence */
+var bench=$("bench"),cells=bench.querySelectorAll(".swap"),timers=[];
+function inr(n){return n.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function state(t,y){$("st-tx").textContent=t;$("st-sq").className="sq"+(y?" y":"")}
+function count(dur){var t0=performance.now();(function f(t){var k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);$("t-dr").textContent=$("t-cr").textContent=inr(118000*e);if(k<1)requestAnimationFrame(f)})(t0)}
+function play(){timers.forEach(clearTimeout);timers=[];bench.classList.remove("is-bal");
+ cells.forEach(function(c){c.parentNode.classList.remove("is-clean")});$("t-dr").textContent=$("t-cr").textContent="0.00";state("Importing",1);
+ var fin=function(){cells.forEach(function(c){c.parentNode.classList.add("is-clean")});bench.classList.add("is-bal");$("t-dr").textContent=$("t-cr").textContent="1,18,000.00";state("Balanced",0)};
+ if(RM){fin();return}
+ var rows=bench.querySelectorAll("tbody tr");
+ rows.forEach(function(r,i){r.querySelectorAll("td").forEach(function(td,j){timers.push(setTimeout(function(){td.classList.add("is-clean")},1100+i*220+j*70))})});
+ timers.push(setTimeout(function(){state("Grouping",1)},1000),setTimeout(function(){bench.classList.add("is-bal");count(900);state("Balanced",0)},2300))}
+bench.querySelectorAll("tbody tr").forEach(function(r){var s=function(){$("prov").textContent=r.dataset.p};r.addEventListener("mouseenter",s);r.addEventListener("focus",s)});
+$("replay").addEventListener("click",play);
+/* float drift demo */
+var dt;function drift(){clearInterval(dt);var n=0,f=0,TOTAL=100000;
+ function show(){$("d-n").textContent=n.toLocaleString("en-IN");$("d-f").textContent=f.toFixed(10);$("d-x").textContent=(n/10).toFixed(10)}
+ if(RM){for(;n<TOTAL;n++)f+=.1;show();return}
+ dt=setInterval(function(){for(var i=0;i<2500&&n<TOTAL;i++,n++)f+=.1;show();if(n>=TOTAL)clearInterval(dt)},30)}
+$("d-run").addEventListener("click",drift);
+/* reveal on scroll: only the three data moments */
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;io.unobserve(e.target);if(e.target.id==="speed")e.target.classList.add("in");else if(e.target.id==="pipe")e.target.classList.add("in");else drift()})},{threshold:.4});
+io.observe($("speed"));io.observe($("pipe"));io.observe(document.querySelector(".stat.b"));
+/* init */
+$("tab-windows").addEventListener("click",function(){selectPlatform("windows")});
+$("tab-macos").addEventListener("click",function(){selectPlatform("macos")});
+$("copy-build-cmd").addEventListener("click",function(){var s=$("copy-status");
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText($("build-commands").textContent).then(function(){s.textContent="Copied"}).catch(function(){s.textContent="Copy failed"});else s.textContent="Select text to copy"});
+function init(o){o=o||{};var n=o.navigator||navigator;S.detectedOs=detectPlatform(n);S.selectedOs=S.detectedOs==="macos"?"macos":"windows";
+ if(S.detectedOs==="macos"&&n.userAgentData&&n.userAgentData.getHighEntropyValues)n.userAgentData.getHighEntropyValues(["architecture"]).then(function(h){if(h&&h.architecture&&h.architecture.toLowerCase()==="x86"){S.macArch="intel";render()}}).catch(function(){});
+ render();if(!o.skipFetch)fetchLatestRelease(o.fetchFn)}
+window.openTallyLanding={detectPlatform:detectPlatform,selectPlatform:selectPlatform,applyReleasePayload:applyReleasePayload,fetchLatestRelease:fetchLatestRelease,init:init,getState:function(){return S}};
+init();setTimeout(play,350);
+})();
+</script>
 </body>
 </html>
