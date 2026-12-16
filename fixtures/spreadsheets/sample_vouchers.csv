@@ -1,0 +1,17 @@
+Date,VoucherType,VoucherNumber,PartyLedger,LedgerName,DrCr,Amount,Narration
+01/04/2025,Sales,INV-2025-001,Acme Retail Ltd,Acme Retail Ltd,Dr,"11,800.00",Sale of software licenses
+01/04/2025,Sales,INV-2025-001,Acme Retail Ltd,Sales A/c,Cr,"10,000.00",Sale of software licenses
+01/04/2025,Sales,INV-2025-001,Acme Retail Ltd,Output CGST,Cr,900.00,Sale of software licenses
+01/04/2025,Sales,INV-2025-001,Acme Retail Ltd,Output SGST,Cr,900.00,Sale of software licenses
+02/04/2025,Purchase,BILL-771,Nimbus Office Supplies,Nimbus Office Supplies,Cr,"2,360.00",Stationery and printer paper
+02/04/2025,Purchase,BILL-771,Nimbus Office Supplies,Printing & Stationery,Dr,"2,000.00",Stationery and printer paper
+02/04/2025,Purchase,BILL-771,Nimbus Office Supplies,Input CGST,Dr,180.00,Stationery and printer paper
+02/04/2025,Purchase,BILL-771,Nimbus Office Supplies,Input SGST,Dr,180.00,Stationery and printer paper
+03/04/2025,Receipt,RCPT-019,Acme Retail Ltd,HDFC Bank Current A/c,Dr,"11,800.00",NEFT receipt against INV-2025-001
+03/04/2025,Receipt,RCPT-019,Acme Retail Ltd,Acme Retail Ltd,Cr,"11,800.00",NEFT receipt against INV-2025-001
+04/04/2025,Payment,PMT-044,Nimbus Office Supplies,Nimbus Office Supplies,Dr,"2,360.00",Bank transfer for BILL-771
+04/04/2025,Payment,PMT-044,Nimbus Office Supplies,HDFC Bank Current A/c,Cr,"2,360.00",Bank transfer for BILL-771
+05/04/2025,Contra,CNT-003,,Cash,Dr,"5,000.00",Cash withdrawal from bank
+05/04/2025,Contra,CNT-003,,HDFC Bank Current A/c,Cr,"5,000.00",Cash withdrawal from bank
+06/04/2025,Journal,JV-012,,Depreciation Expense,Dr,"1,500.00",Monthly depreciation provision
+06/04/2025,Journal,JV-012,,Accumulated Depreciation,Cr,"1,500.00",Monthly depreciation provision

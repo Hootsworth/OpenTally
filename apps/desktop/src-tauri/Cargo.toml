@@ -1,0 +1,31 @@
+[package]
+name = "opentally-desktop"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+accounting = { path = "../../../crates/accounting" }
+batch = { path = "../../../crates/batch" }
+chrono = { workspace = true }
+common = { path = "../../../crates/common" }
+opentally-core = { path = "../../../crates/core" }
+file-export = { path = "../../../adapters/file-export" }
+grouping = { path = "../../../crates/grouping" }
+ingestion = { path = "../../../crates/ingestion" }
+mapping = { path = "../../../crates/mapping" }
+master-data = { path = "../../../crates/master-data" }
+persistence = { path = "../../../crates/persistence" }
+reconciliation = { path = "../../../crates/reconciliation" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tally-adapter = { path = "../../../crates/tally-adapter" }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+validation = { path = "../../../crates/validation" }

@@ -1,0 +1,71 @@
+/* 1:1 token mapping from DESIGN.md & docs/design/DESIGN_IMPLEMENTATION.md */
+:root {
+  /* Colors */
+  --color-primary: #0d0c22;
+  --color-on-primary: #ffffff;
+  --color-accent: #ea4c89;
+  --color-canvas: #ffffff;
+  --color-surface-soft: #f3f3f6;
+  --color-surface-tab: #faf9fb;
+  --color-surface-muted: #ecebf0;
+  --color-surface-plum: #3a3546;
+  --color-promo-tint: #fcf3fb;
+  --color-pink-tint: #fdedf3;
+  --color-pink-soft: #f9ccdd;
+  --color-hairline: #e7e7e9;
+  --color-hairline-strong: #d8d6d5;
+  --color-field-border: #dbdade;
+  --color-toggle-track: #9e9ea7;
+
+  /* Ink / Text */
+  --color-ink: #0d0c22;
+  --color-ink-deep: #060318;
+  --color-ink-black: #000000;
+  --color-ink-soft: #524b63;
+  --color-ink-muted: #6e6d7a;
+  --color-ink-tab: #7b7194;
+  --color-ink-toggle: #766d8f;
+  --color-ink-caption: #98959f;
+  --color-ink-faint: #beb9ca;
+
+  /* Minimal semantic status badge tints (documented in DESIGN_IMPLEMENTATION.md §4.1) */
+  --color-status-ok-bg: #edf7f1;
+  --color-status-ok-fg: #14532d;
+  --color-status-ok-border: #cce7d6;
+  --color-status-warn-bg: #fcf6e6;
+  --color-status-warn-fg: #7a4f01;
+  --color-status-warn-border: #ebd9a7;
+  --color-status-err-bg: var(--color-pink-tint);
+  --color-status-err-fg: var(--color-accent);
+  --color-status-err-border: var(--color-pink-soft);
+
+  /* Typography */
+  --font-sans: "Mona Sans Variable", "Mona Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii */
+  --radius-none: 0px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-xxl: 32px;
+  --radius-full: 9999px;
+
+  /* Spacing */
+  --space-xxs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-xxl: 40px;
+  --space-section: 80px;
+
+  /* Elevation */
+  --shadow-1: 0px 4px 4px rgba(6, 3, 24, 0.01);
+  --shadow-2: 0px 1px 10px rgba(18, 22, 25, 0.02);
+  --shadow-3: 0px 4px 32px rgba(0, 0, 0, 0.04);
+  --shadow-4: 0px 3px 6px rgba(0, 0, 0, 0.14);
+}

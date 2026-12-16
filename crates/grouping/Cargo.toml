@@ -1,0 +1,18 @@
+[package]
+name = "grouping"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+accounting = { path = "../accounting" }
+chrono = { workspace = true }
+common = { path = "../common" }
+mapping = { path = "../mapping" }
+normalization = { path = "../normalization" }
+rust_decimal = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+ingestion = { path = "../ingestion" }
+proptest = { workspace = true }

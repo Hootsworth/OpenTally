@@ -1,0 +1,17 @@
+[package]
+name = "file-export"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+accounting = { path = "../../crates/accounting" }
+common = { path = "../../crates/common" }
+csv = { workspace = true }
+hex = { workspace = true }
+master-data = { path = "../../crates/master-data" }
+serde = { workspace = true }
+sha2 = { workspace = true }
+tally-adapter = { path = "../../crates/tally-adapter" }
+tally-json = { path = "../tally-json" }
+tally-xml = { path = "../tally-xml" }

@@ -1,0 +1,28 @@
+[package]
+name = "opentally-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+accounting = { path = "../accounting" }
+batch = { path = "../batch" }
+chrono = { workspace = true }
+common = { path = "../common" }
+file-export = { path = "../../adapters/file-export" }
+grouping = { path = "../grouping" }
+ingestion = { path = "../ingestion" }
+mapping = { path = "../mapping" }
+master-data = { path = "../master-data" }
+normalization = { path = "../normalization" }
+persistence = { path = "../persistence" }
+reconciliation = { path = "../reconciliation" }
+rust_decimal = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tally-adapter = { path = "../tally-adapter" }
+tally-json = { path = "../../adapters/tally-json" }
+tally-xml = { path = "../../adapters/tally-xml" }
+tokio = { workspace = true }
+tracing = { workspace = true }
+validation = { path = "../validation" }

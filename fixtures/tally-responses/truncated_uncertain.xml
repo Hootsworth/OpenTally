@@ -1,0 +1,10 @@
+<ENVELOPE>
+  <HEADER>
+    <VERSION>1</VERSION>
+    <STATUS>1</STATUS>
+  </HEADER>
+  <BODY>
+    <DATA>
+      <IMPORTRESULT>
+        <CREATED>1</CREATED>
+        <ALTERED>0

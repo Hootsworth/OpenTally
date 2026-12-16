@@ -1,0 +1,13 @@
+[package]
+name = "validation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+accounting = { path = "../accounting" }
+chrono = { workspace = true }
+common = { path = "../common" }
+master-data = { path = "../master-data" }
+rust_decimal = { workspace = true }
+serde = { workspace = true }

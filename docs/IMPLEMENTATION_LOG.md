@@ -1,0 +1,36 @@
+# openTally Implementation Log
+
+This log records completed milestones, key engineering decisions, verification evidence, known limitations, and next tasks.
+
+---
+
+## Entry 1 — Project Initiation & Design Authority (2026-12-16)
+
+- **Repository Setup:** Initialized Git repository connected to `https://github.com/Hootsworth/OpenTally.git` (remote verified empty at setup time).
+- **Design System Installed:** Installed `DESIGN.md` via `npx getdesign@latest add dribbble` and authored [docs/design/DESIGN_IMPLEMENTATION.md](design/DESIGN_IMPLEMENTATION.md) before writing any UI code.
+- **Tally Research:** Verified official TallyPrime XML envelope structure (`<ENVELOPE><HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER><BODY><IMPORTDATA>...`), `<ISDEEMEDPOSITIVE>` + negative/positive `<AMOUNT>` rules, `<IMPORTRESULT>` / `<RESPONSE>` parsing (`CREATED`, `ALTERED`, `IGNORED`, `ERRORS`, `LINEERROR`), TDL `Export` queries for `Company` and `Ledger`, and confirmed native JSON support starting in TallyPrime Release 7.0.
+
+---
+
+## Entry 2 — M0–M7 Core Implementation, Desktop UI & Verification (2026-12-16)
+
+- **Implemented Crates & Adapters (Modular Monolith):**
+  - `crates/common`: Typed UUIDv7 identifiers, `rust_decimal`-backed `Money` & `CurrencyCode` (zero `f32`/`f64`), `AppError`, and `Redacted<T>` log wrapper.
+  - `crates/persistence`: SQLite (`WAL` mode, `PRAGMA foreign_keys = ON`, `0001_initial.sql` with strictly `TEXT` monetary columns, append-only `audit_events` triggers, hot backup & SHA-256 verification/restore). Fixed a non-reentrant `Mutex` deadlock in `ImportRepository::list_interrupted_import_jobs` and `BatchPostingRepository::list_batches` caught by crash-recovery tests.
+  - `crates/ingestion`, `crates/mapping`, `crates/normalization`: Safe path/magic-byte validation, chunked XLSX/XLS/CSV/ODS parsing (formulas never evaluated), locale-aware date/number parsing, immutable versioned mapping templates with constrained pure transforms, and cell-level provenance.
+  - `crates/accounting`, `crates/grouping`: Pure canonical voucher model (Sales, Purchase, Payment, Receipt, Journal, Contra) + `ExactKey`, `CompositeKey`, `Sequential`, `RuleBased`, and `Manual` (split/merge/revert) strategies with `proptest` invariants.
+  - `crates/master-data`, `crates/validation`: Advisory Jaro-Winkler fuzzy matching (requires explicit user approval), topological master dependency sorting, and pure 11-category validation engine.
+  - `crates/tally-adapter`, `adapters/tally-xml`, `adapters/tally-json`, `adapters/file-export`: Localhost-default `EndpointConfig` with explicit LAN opt-in, XXE-immune `quick-xml` parser (catching truncated XML via EOF unclosed-tag check, UTF-8 & UTF-16 BOM), per-company write serialization, capability-gated TallyPrime 7.0+ JSON adapter, and formula-injection-safe CSV/XML/JSON export.
+  - `crates/batch`, `crates/reconciliation`, `crates/core` (`opentally-core`): Backend-enforced batch state machine, pre-send `PostingPlan` + bounded chunk persistence, safe retry gate blocking blind retries of `OutcomeUncertain`, explicit reversing-voucher workflow, and startup crash recovery.
+  - `apps/desktop/`: Tauri 2 shell (`src-tauri/`) with 36 typed IPC commands + React/TypeScript/Vite frontend (`src/`) implementing all 13 screens strictly per `DESIGN.md` and `docs/design/DESIGN_IMPLEMENTATION.md` with `@fontsource-variable/mona-sans` and `@tanstack/react-virtual`.
+- **50,000-Row Performance Benchmark (`--release`):**
+  - **Machine:** Apple M5, 16 GiB RAM, macOS 27.2.1 (`aarch64`), `rustc 1.96.0`
+  - **Dataset:** 50,000 synthetic CSV rows (25,000 2-entry vouchers across Sales, Purchase, Receipt, Payment, Journal, Contra)
+  - **Results:** Parse `0.046s` (target `<10.0s`), Normalise `0.056s` (target `<10.0s`), Group + Baseline Validation `0.452s` (target `<15.0s`).
+- **Known Limitations:**
+  - Live TallyPrime / Tally.ERP 9 integration is **`not verified`** in this macOS environment (no running Tally server attached; HTTP XML tests ran against a local loopback mock server).
+  - Playwright E2E spec (`tests/end-to-end/workbench.spec.ts`) is authored; live Chromium Playwright execution was not run in this environment (Vitest + Testing Library exercised all 13 tabs).
+  - `cargo-deny` binary was not installed locally (`deny.toml` and CI job configured).
+- **Next Tasks:**
+  - Run live Tally integration tests (steps 16–19 of `docs/DOD.md` §12) against controlled TallyPrime 7.x and Tally.ERP 9 6.x Windows instances and update `docs/COMPATIBILITY.md`.
+  - Run `cargo deny check` and Playwright E2E in CI.

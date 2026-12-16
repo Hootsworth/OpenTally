@@ -1,0 +1,658 @@
+import { create } from "zustand";
+import { api } from "../api/tauri";
+import type {
+  AuditEventDto,
+  BatchDto,
+  CompanyProfileDto,
+  ConnectionTestDto,
+  ExportResultDto,
+  IngestionResultDto,
+  MappingTemplateDto,
+  MasterDto,
+  MasterMatchSuggestionDto,
+  PostingChunkDto,
+  ReconciliationDto,
+  SourceFileInspectionDto,
+  SourceRowDto,
+  TallyConnectionDto,
+  ValidationIssueDto,
+  VoucherDto,
+  WorkspaceDto,
+} from "../types/ipc";
+
+export type ScreenId =
+  | "dashboard"
+  | "import-studio"
+  | "mapping"
+  | "source-preview"
+  | "grouping"
+  | "vouchers"
+  | "validation"
+  | "masters"
+  | "batches"
+  | "posting"
+  | "reconciliation"
+  | "connections"
+  | "settings";
+
+interface WorkbenchState {
+  activeScreen: ScreenId;
+  busy: boolean;
+  error: string | null;
+  notice: string | null;
+
+  workspaces: WorkspaceDto[];
+  activeWorkspaceId: string | null;
+  companies: CompanyProfileDto[];
+  activeCompanyId: string | null;
+
+  inspection: SourceFileInspectionDto | null;
+  selectedWorksheetId: string | null;
+  headerRow1based: number | null;
+  ingestionResult: IngestionResultDto | null;
+  sourceRows: SourceRowDto[];
+
+  templates: MappingTemplateDto[];
+  activeMappingVersionId: string | null;
+
+  vouchers: VoucherDto[];
+  selectedVoucherId: string | null;
+  issues: ValidationIssueDto[];
+  masters: MasterDto[];
+  masterSuggestions: MasterMatchSuggestionDto[];
+
+  batches: BatchDto[];
+  activeBatchId: string | null;
+  lastExport: ExportResultDto | null;
+  postingChunks: PostingChunkDto[];
+  reconciliations: ReconciliationDto[];
+
+  connections: TallyConnectionDto[];
+  activeConnectionId: string | null;
+  connectionTest: ConnectionTestDto | null;
+  auditEvents: AuditEventDto[];
+
+  setScreen: (s: ScreenId) => void;
+  clearMessages: () => void;
+  setError: (msg: string | null) => void;
+  setNotice: (msg: string | null) => void;
+  jumpToVoucher: (voucherId: string) => void;
+
+  loadWorkspaces: () => Promise<void>;
+  selectWorkspace: (workspaceId: string) => Promise<void>;
+  createWorkspace: (name: string, description: string) => Promise<void>;
+  createCompany: (input: {
+    displayName: string;
+    tallyCompanyName: string;
+    defaultCurrency: string;
+    currencyScale: number;
+    fiscalYearStart: string | null;
+    fiscalYearEnd: string | null;
+  }) => Promise<void>;
+
+  inspectSourceFile: (filePath: string) => Promise<void>;
+  selectWorksheet: (worksheetId: string, headerRow: number | null) => void;
+  ingestSelectedWorksheet: () => Promise<void>;
+  loadSourceRows: (offset: number, limit: number) => Promise<void>;
+
+  saveAndRunMapping: (input: {
+    name: string;
+    dateLocale: string;
+    numberLocale: string;
+    defaultVoucherType: string | null;
+    groupingStrategy: string;
+    fieldMappings: Array<{
+      target: string;
+      col_index: number;
+      col_name: string;
+      constant_value?: string | null;
+      default_value?: string | null;
+      required: boolean;
+    }>;
+  }) => Promise<void>;
+
+  splitVoucher: (voucherId: string, splitRowIds: string[]) => Promise<void>;
+  mergeVouchers: (targetVoucherId: string, sourceVoucherIds: string[]) => Promise<void>;
+  resolveIssue: (issueId: string, newStatus: "Resolved" | "AcknowledgedWarning", note: string) => Promise<void>;
+  importMastersCsv: (csvPath: string) => Promise<void>;
+  analyzeMasters: () => Promise<void>;
+  approveMasterMapping: (
+    sourceLedgerName: string,
+    targetLedgerName: string,
+    masterId: string | null,
+    proposeParentGroup: string | null
+  ) => Promise<void>;
+
+  createBatch: (name: string) => Promise<void>;
+  selectBatch: (batchId: string) => Promise<void>;
+  approveBatch: (batchId: string, warningsAcknowledged: boolean, approvedBy: string, notes: string) => Promise<void>;
+  exportBatch: (batchId: string, destPath: string, format: "TallyXml" | "TallyJson" | "AuditCsv", scope: "FullBatch" | "VouchersOnly" | "MastersOnly") => Promise<void>;
+
+  saveConnection: (input: Omit<TallyConnectionDto, "id" | "workspace_id"> & { id?: string }) => Promise<void>;
+  testConnection: (connectionId: string) => Promise<void>;
+  fetchMastersFromTally: (connectionId: string) => Promise<void>;
+  startPosting: (batchId: string, connectionId: string, chunkSize: number) => Promise<void>;
+  retryChunk: (batchId: string, chunkId: string, connectionId: string) => Promise<void>;
+  recordManualReconciliation: (
+    batchId: string,
+    chunkId: string | null,
+    outcome: "ConfirmedImported" | "ConfirmedRejected" | "PartiallyImported" | "ManualVerificationRequired",
+    confirmedCount: number,
+    rejectedCount: number,
+    note: string
+  ) => Promise<void>;
+  createReversalBatch: (batchId: string, reversalDate: string) => Promise<void>;
+  loadAuditEvents: () => Promise<void>;
+}
+
+export const useWorkbench = create<WorkbenchState>((set, get) => ({
+  activeScreen: "dashboard",
+  busy: false,
+  error: null,
+  notice: null,
+
+  workspaces: [],
+  activeWorkspaceId: null,
+  companies: [],
+  activeCompanyId: null,
+
+  inspection: null,
+  selectedWorksheetId: null,
+  headerRow1based: 1,
+  ingestionResult: null,
+  sourceRows: [],
+
+  templates: [],
+  activeMappingVersionId: null,
+
+  vouchers: [],
+  selectedVoucherId: null,
+  issues: [],
+  masters: [],
+  masterSuggestions: [],
+
+  batches: [],
+  activeBatchId: null,
+  lastExport: null,
+  postingChunks: [],
+  reconciliations: [],
+
+  connections: [],
+  activeConnectionId: null,
+  connectionTest: null,
+  auditEvents: [],
+
+  setScreen: (s) => set({ activeScreen: s, error: null }),
+  clearMessages: () => set({ error: null, notice: null }),
+  setError: (msg) => set({ error: msg }),
+  setNotice: (msg) => set({ notice: msg }),
+  jumpToVoucher: (voucherId) =>
+    set({ activeScreen: "vouchers", selectedVoucherId: voucherId, error: null }),
+
+  loadWorkspaces: async () => {
+    set({ busy: true, error: null });
+    try {
+      const workspaces = await api.workspaceList();
+      const firstId = get().activeWorkspaceId ?? workspaces[0]?.id ?? null;
+      set({ workspaces, activeWorkspaceId: firstId, busy: false });
+      if (firstId) {
+        await get().selectWorkspace(firstId);
+      }
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  selectWorkspace: async (workspaceId) => {
+    set({ busy: true, error: null, activeWorkspaceId: workspaceId });
+    try {
+      const [companies, templates, batches, connections, auditEvents] = await Promise.all([
+        api.companyList(workspaceId),
+        api.mappingListTemplates(workspaceId),
+        api.batchList(workspaceId),
+        api.connectionList(workspaceId),
+        api.auditList(workspaceId, 100),
+      ]);
+      const activeCompanyId = companies[0]?.id ?? null;
+      const masters = activeCompanyId ? await api.masterList(activeCompanyId) : [];
+      set({
+        companies,
+        activeCompanyId,
+        templates,
+        activeMappingVersionId: templates[0]?.version_id ?? null,
+        batches,
+        activeBatchId: batches[0]?.id ?? null,
+        connections,
+        activeConnectionId: connections[0]?.id ?? null,
+        masters,
+        auditEvents,
+        busy: false,
+      });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  createWorkspace: async (name, description) => {
+    set({ busy: true, error: null });
+    try {
+      const ws = await api.workspaceCreate(name, description);
+      const workspaces = await api.workspaceList();
+      set({ workspaces, activeWorkspaceId: ws.id, busy: false, notice: `Created workspace '${ws.name}'` });
+      await get().selectWorkspace(ws.id);
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  createCompany: async (input) => {
+    const wsId = get().activeWorkspaceId;
+    if (!wsId) {
+      set({ error: "Create or select a workspace first" });
+      return;
+    }
+    set({ busy: true, error: null });
+    try {
+      const co = await api.companyCreate({ workspaceId: wsId, ...input });
+      const companies = await api.companyList(wsId);
+      set({ companies, activeCompanyId: co.id, busy: false, notice: `Configured company '${co.display_name}'` });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  inspectSourceFile: async (filePath) => {
+    const wsId = get().activeWorkspaceId;
+    if (!wsId) {
+      set({ error: "Select a workspace before importing files" });
+      return;
+    }
+    set({ busy: true, error: null });
+    try {
+      const inspection = await api.sourceFileInspect(wsId, filePath);
+      const firstSheet = inspection.worksheets[0] ?? null;
+      set({
+        inspection,
+        selectedWorksheetId: firstSheet?.id ?? null,
+        headerRow1based: firstSheet?.detected_header_row ?? 1,
+        busy: false,
+        notice: `Inspected '${inspection.file_name}' (${inspection.worksheets.length} sheet(s))`,
+      });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  selectWorksheet: (worksheetId, headerRow) => {
+    set({ selectedWorksheetId: worksheetId, headerRow1based: headerRow });
+  },
+
+  ingestSelectedWorksheet: async () => {
+    const { activeWorkspaceId, activeCompanyId, inspection, selectedWorksheetId, headerRow1based } = get();
+    if (!activeWorkspaceId || !activeCompanyId || !inspection || !selectedWorksheetId) {
+      set({ error: "Select workspace, company, file, and worksheet first" });
+      return;
+    }
+    set({ busy: true, error: null });
+    try {
+      const res = await api.importIngestWorksheet({
+        workspaceId: activeWorkspaceId,
+        companyId: activeCompanyId,
+        sourceFileId: inspection.source_file_id,
+        worksheetId: selectedWorksheetId,
+        headerRow1based,
+      });
+      const sourceRows = await api.sourceRowsList(selectedWorksheetId, 0, 500);
+      set({
+        ingestionResult: res,
+        sourceRows,
+        busy: false,
+        notice: `Ingested ${res.data_rows} data rows (${res.blank_rows} blank, ${res.malformed_rows} malformed)`,
+      });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  loadSourceRows: async (offset, limit) => {
+    const sheetId = get().selectedWorksheetId;
+    if (!sheetId) return;
+    set({ busy: true, error: null });
+    try {
+      const sourceRows = await api.sourceRowsList(sheetId, offset, limit);
+      set({ sourceRows, busy: false });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  saveAndRunMapping: async (input) => {
+    const { activeWorkspaceId, companies, activeCompanyId, inspection, selectedWorksheetId, headerRow1based, ingestionResult } = get();
+    if (!activeWorkspaceId || !ingestionResult || !inspection || !selectedWorksheetId) {
+      set({ error: "Ingest a worksheet before running mapping & validation" });
+      return;
+    }
+    const sheet = inspection.worksheets.find((w) => w.id === selectedWorksheetId);
+    const company = companies.find((c) => c.id === activeCompanyId);
+    set({ busy: true, error: null });
+    try {
+      const tpl = await api.mappingSaveTemplate({
+        workspaceId: activeWorkspaceId,
+        name: input.name,
+        description: "Saved from openTally Mapping Studio",
+        worksheetName: sheet?.sheet_name ?? "Sheet1",
+        headerRow1based,
+        headerless: headerRow1based === null,
+        dateLocale: input.dateLocale,
+        numberLocale: input.numberLocale,
+        defaultCurrency: company?.default_currency ?? "INR",
+        defaultVoucherType: input.defaultVoucherType,
+        groupingStrategy: input.groupingStrategy,
+        fieldMappings: input.fieldMappings,
+      });
+      const res = await api.importRunPipeline({
+        importJobId: ingestionResult.import_job_id,
+        mappingVersionId: tpl.version_id,
+        groupingStrategy: input.groupingStrategy,
+      });
+      const templates = await api.mappingListTemplates(activeWorkspaceId);
+      set({
+        templates,
+        activeMappingVersionId: tpl.version_id,
+        vouchers: res.vouchers,
+        selectedVoucherId: res.vouchers[0]?.id ?? null,
+        issues: res.issues,
+        busy: false,
+        notice: `Normalized & grouped ${res.vouchers.length} vouchers (${res.error_count} error(s), ${res.warning_count} warning(s))`,
+      });
+      if (activeCompanyId) {
+        await get().analyzeMasters();
+      }
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  splitVoucher: async (voucherId, splitRowIds) => {
+    const jobId = get().ingestionResult?.import_job_id;
+    if (!jobId) return;
+    set({ busy: true, error: null });
+    try {
+      const vouchers = await api.groupingSplitVoucher(jobId, voucherId, splitRowIds);
+      const issues = await api.validationListIssues(jobId);
+      set({ vouchers, issues, busy: false, notice: "Split voucher group" });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  mergeVouchers: async (targetVoucherId, sourceVoucherIds) => {
+    const jobId = get().ingestionResult?.import_job_id;
+    if (!jobId) return;
+    set({ busy: true, error: null });
+    try {
+      const vouchers = await api.groupingMergeVouchers(jobId, targetVoucherId, sourceVoucherIds);
+      const issues = await api.validationListIssues(jobId);
+      set({ vouchers, issues, busy: false, notice: "Merged voucher groups" });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  resolveIssue: async (issueId, newStatus, note) => {
+    const wsId = get().activeWorkspaceId;
+    const jobId = get().ingestionResult?.import_job_id;
+    if (!wsId || !jobId) return;
+    set({ busy: true, error: null });
+    try {
+      await api.validationResolveIssue({ workspaceId: wsId, importJobId: jobId, issueId, newStatus, note });
+      const issues = await api.validationListIssues(jobId);
+      set({ issues, busy: false, notice: `Issue marked ${newStatus}` });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  importMastersCsv: async (csvPath) => {
+    const coId = get().activeCompanyId;
+    if (!coId) return;
+    set({ busy: true, error: null });
+    try {
+      const masters = await api.masterImportCsv(coId, csvPath);
+      set({ masters, busy: false, notice: `Loaded ${masters.length} master(s)` });
+      if (get().ingestionResult) {
+        await get().analyzeMasters();
+      }
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  analyzeMasters: async () => {
+    const coId = get().activeCompanyId;
+    const jobId = get().ingestionResult?.import_job_id;
+    if (!coId || !jobId) return;
+    try {
+      const masterSuggestions = await api.masterAnalyzeJobLedgers(coId, jobId);
+      set({ masterSuggestions });
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  approveMasterMapping: async (sourceLedgerName, targetLedgerName, masterId, proposeParentGroup) => {
+    const { activeWorkspaceId, activeCompanyId, ingestionResult } = get();
+    if (!activeWorkspaceId || !activeCompanyId || !ingestionResult) return;
+    set({ busy: true, error: null });
+    try {
+      const vouchers = await api.masterApproveMapping({
+        workspaceId: activeWorkspaceId,
+        companyId: activeCompanyId,
+        importJobId: ingestionResult.import_job_id,
+        sourceLedgerName,
+        targetLedgerName,
+        masterId,
+        proposeParentGroup,
+      });
+      const [issues, masters, masterSuggestions] = await Promise.all([
+        api.validationListIssues(ingestionResult.import_job_id),
+        api.masterList(activeCompanyId),
+        api.masterAnalyzeJobLedgers(activeCompanyId, ingestionResult.import_job_id),
+      ]);
+      set({
+        vouchers,
+        issues,
+        masters,
+        masterSuggestions,
+        busy: false,
+        notice: `Approved mapping '${sourceLedgerName}' -> '${targetLedgerName}'`,
+      });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  createBatch: async (name) => {
+    const { activeWorkspaceId, activeCompanyId, ingestionResult } = get();
+    if (!activeWorkspaceId || !activeCompanyId || !ingestionResult) {
+      set({ error: "Complete ingestion and validation before creating a batch" });
+      return;
+    }
+    set({ busy: true, error: null });
+    try {
+      const batch = await api.batchCreate({
+        workspaceId: activeWorkspaceId,
+        companyId: activeCompanyId,
+        importJobId: ingestionResult.import_job_id,
+        name,
+      });
+      const batches = await api.batchList(activeWorkspaceId);
+      set({ batches, activeBatchId: batch.id, busy: false, notice: `Created batch '${batch.name}' (${batch.state})` });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  selectBatch: async (batchId) => {
+    set({ activeBatchId: batchId, error: null });
+    try {
+      const [postingChunks, reconciliations] = await Promise.all([
+        api.postingListChunks(batchId),
+        api.reconciliationList(batchId),
+      ]);
+      set({ postingChunks, reconciliations });
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  approveBatch: async (batchId, warningsAcknowledged, approvedBy, notes) => {
+    const wsId = get().activeWorkspaceId;
+    if (!wsId) return;
+    set({ busy: true, error: null });
+    try {
+      const updated = await api.batchApprove({
+        workspaceId: wsId,
+        batchId,
+        warningsAcknowledged,
+        approvedBy,
+        notes,
+      });
+      const batches = await api.batchList(wsId);
+      set({ batches, activeBatchId: updated.id, busy: false, notice: `Approved batch '${updated.name}'` });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  exportBatch: async (batchId, destPath, format, scope) => {
+    const wsId = get().activeWorkspaceId;
+    if (!wsId) return;
+    set({ busy: true, error: null });
+    try {
+      const lastExport = await api.batchExport({ workspaceId: wsId, batchId, destPath, format, scope });
+      const batches = await api.batchList(wsId);
+      set({ batches, lastExport, busy: false, notice: `Exported ${lastExport.record_count} record(s) to ${lastExport.file_path}` });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  saveConnection: async (input) => {
+    const wsId = get().activeWorkspaceId;
+    if (!wsId) return;
+    set({ busy: true, error: null });
+    try {
+      const saved = await api.connectionSave({ workspace_id: wsId, ...input });
+      const connections = await api.connectionList(wsId);
+      set({ connections, activeConnectionId: saved.id, busy: false, notice: `Saved connection '${saved.name}'` });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  testConnection: async (connectionId) => {
+    const wsId = get().activeWorkspaceId;
+    if (!wsId) return;
+    set({ busy: true, error: null });
+    try {
+      const connectionTest = await api.connectionTest(connectionId, wsId);
+      set({ connectionTest, busy: false, notice: connectionTest.notes });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  fetchMastersFromTally: async (connectionId) => {
+    const { activeWorkspaceId, activeCompanyId } = get();
+    if (!activeWorkspaceId || !activeCompanyId) return;
+    set({ busy: true, error: null });
+    try {
+      const masters = await api.connectionFetchMasters(connectionId, activeWorkspaceId, activeCompanyId);
+      set({ masters, busy: false, notice: `Fetched ${masters.length} master(s) from Tally` });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  startPosting: async (batchId, connectionId, chunkSize) => {
+    const wsId = get().activeWorkspaceId;
+    if (!wsId) return;
+    set({ busy: true, error: null });
+    try {
+      const res = await api.postingStart({ workspaceId: wsId, batchId, connectionId, chunkSize });
+      const [batches, reconciliations] = await Promise.all([
+        api.batchList(wsId),
+        api.reconciliationList(batchId),
+      ]);
+      set({
+        batches,
+        postingChunks: res.chunks,
+        reconciliations,
+        busy: false,
+        notice: `Posting finished with batch state: ${res.batch_state}`,
+      });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  retryChunk: async (batchId, chunkId, connectionId) => {
+    const wsId = get().activeWorkspaceId;
+    if (!wsId) return;
+    set({ busy: true, error: null });
+    try {
+      await api.postingRetryChunk(wsId, batchId, chunkId, connectionId);
+      await get().selectBatch(batchId);
+      set({ busy: false, notice: "Retried failed chunk" });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  recordManualReconciliation: async (batchId, chunkId, outcome, confirmedCount, rejectedCount, note) => {
+    const wsId = get().activeWorkspaceId;
+    if (!wsId) return;
+    set({ busy: true, error: null });
+    try {
+      await api.reconciliationRecordManual({
+        workspaceId: wsId,
+        batchId,
+        chunkId,
+        outcome,
+        confirmedCount,
+        rejectedCount,
+        note,
+      });
+      const batches = await api.batchList(wsId);
+      await get().selectBatch(batchId);
+      set({ batches, busy: false, notice: `Recorded reconciliation: ${outcome}` });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  createReversalBatch: async (batchId, reversalDate) => {
+    const wsId = get().activeWorkspaceId;
+    if (!wsId) return;
+    set({ busy: true, error: null });
+    try {
+      const rev = await api.reconciliationCreateReversal(wsId, batchId, reversalDate);
+      const batches = await api.batchList(wsId);
+      set({ batches, activeBatchId: rev.id, busy: false, notice: `Created reversal draft batch '${rev.name}'` });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  loadAuditEvents: async () => {
+    const wsId = get().activeWorkspaceId;
+    if (!wsId) return;
+    try {
+      const auditEvents = await api.auditList(wsId, 200);
+      set({ auditEvents });
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+}));

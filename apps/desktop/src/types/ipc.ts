@@ -1,0 +1,227 @@
+export interface WorkspaceDto {
+  id: string;
+  name: string;
+  description: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CompanyProfileDto {
+  id: string;
+  workspace_id: string;
+  display_name: string;
+  tally_company_name: string;
+  default_currency: string;
+  currency_scale: number;
+  fiscal_year_start: string | null;
+  fiscal_year_end: string | null;
+}
+
+export interface TallyConnectionDto {
+  id: string;
+  workspace_id: string;
+  name: string;
+  host: string;
+  port: number;
+  use_tls: boolean;
+  allow_lan: boolean;
+  lan_warning_acknowledged: boolean;
+  release_profile: "TallyErp9_6x" | "TallyPrime_1_to_6" | "TallyPrime_7_Plus";
+  connect_timeout_ms: number;
+  request_timeout_ms: number;
+}
+
+export interface WorksheetSummaryDto {
+  id: string;
+  sheet_name: string;
+  sheet_index: number;
+  total_rows: number;
+  total_cols: number;
+  detected_header_row: number | null;
+  headerless: boolean;
+  preview_headers: string[];
+  merged_regions: string[];
+}
+
+export interface SourceFileInspectionDto {
+  source_file_id: string;
+  file_name: string;
+  canonical_path: string;
+  format: string;
+  sha256: string;
+  byte_size: number;
+  worksheets: WorksheetSummaryDto[];
+}
+
+export interface SourceRowDto {
+  id: string;
+  row_number: number;
+  status: string;
+  cells: string[];
+  diagnostics: Array<{ a1_ref: string; code: string; message: string }>;
+}
+
+export interface IngestionResultDto {
+  import_job_id: string;
+  total_rows: number;
+  data_rows: number;
+  blank_rows: number;
+  malformed_rows: number;
+  formula_cells: number;
+  formula_no_cache_cells: number;
+  diagnostics: Array<{ a1_ref: string; code: string; message: string }>;
+}
+
+export interface FieldMappingInputDto {
+  target: string;
+  col_index: number;
+  col_name: string;
+  constant_value?: string | null;
+  default_value?: string | null;
+  required: boolean;
+}
+
+export interface MappingTemplateDto {
+  template_id: string;
+  version_id: string;
+  name: string;
+  version_number: number;
+  spec_json: string;
+}
+
+export interface VoucherEntryDto {
+  id: string;
+  ledger_name: string;
+  direction: "Debit" | "Credit";
+  amount: string; // canonical decimal string
+  currency: string;
+  is_party_line: boolean;
+  match_status: string;
+}
+
+export interface VoucherDto {
+  id: string;
+  voucher_type: string;
+  voucher_number: string;
+  reference: string;
+  voucher_date: string;
+  party_ledger: string | null;
+  narration: string;
+  currency: string;
+  total_debit: string;
+  total_credit: string;
+  balanced: boolean;
+  grouping_key: string;
+  grouping_explanation: string;
+  validation_state: string;
+  posting_state: string;
+  row_numbers: number[];
+  cell_refs: string[];
+  entries: VoucherEntryDto[];
+}
+
+export interface ValidationIssueDto {
+  id: string;
+  voucher_id: string | null;
+  source_row_id: string | null;
+  cell_ref: string | null;
+  field_path: string;
+  code: string;
+  severity: "Error" | "Warning" | "Info";
+  message: string;
+  rule_id: string;
+  rule_version: string;
+  suggested_action: string | null;
+  resolution_status: "Open" | "Resolved" | "AcknowledgedWarning";
+}
+
+export interface MasterDto {
+  id: string;
+  company_id: string;
+  kind: string;
+  name: string;
+  parent_name: string | null;
+  source: string;
+}
+
+export interface MasterMatchSuggestionDto {
+  source_ledger_name: string;
+  outcome: "Exact" | "FuzzyCandidates" | "Ambiguous" | "Missing";
+  candidates: Array<{ master_id: string; master_name: string; parent_name: string | null; score_bps: number }>;
+}
+
+export interface BatchDto {
+  id: string;
+  workspace_id: string;
+  company_id: string;
+  import_job_id: string | null;
+  name: string;
+  state: string;
+  total_vouchers: number;
+  total_debit: string;
+  total_credit: string;
+  currency: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PostingChunkDto {
+  id: string;
+  chunk_index: number;
+  chunk_kind: string;
+  payload_sha256: string;
+  status: string;
+  attempt_count: number;
+  can_safe_retry: boolean;
+  updated_at: string;
+}
+
+export interface ReconciliationDto {
+  id: string;
+  batch_id: string;
+  chunk_id: string | null;
+  outcome: string;
+  expected_count: number;
+  confirmed_count: number;
+  rejected_count: number;
+  ignored_or_altered_count: number;
+  details_json: string;
+  verified_by: string;
+  verified_at: string;
+}
+
+export interface ExportResultDto {
+  file_path: string;
+  sha256: string;
+  byte_size: number;
+  record_count: number;
+  format: string;
+  preview_excerpt: string;
+}
+
+export interface ConnectionTestDto {
+  reachable: boolean;
+  active_company: string | null;
+  companies: string[];
+  supports_native_json: boolean;
+  notes: string;
+}
+
+export interface AuditEventDto {
+  id: string;
+  entity_type: string;
+  entity_id: string;
+  action: string;
+  actor: string;
+  summary: string;
+  created_at: string;
+}
+
+export interface BackupManifestDto {
+  backup_path: string;
+  manifest_path: string;
+  sha256: string;
+  byte_size: number;
+  created_at: string;
+  schema_version: number;
+}

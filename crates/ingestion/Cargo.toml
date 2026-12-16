@@ -1,0 +1,18 @@
+[package]
+name = "ingestion"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+calamine = { workspace = true }
+chrono = { workspace = true }
+common = { path = "../common" }
+csv = { workspace = true }
+hex = { workspace = true }
+rust_decimal = { workspace = true }
+serde = { workspace = true }
+sha2 = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

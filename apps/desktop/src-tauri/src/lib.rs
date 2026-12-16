@@ -1,0 +1,86 @@
+pub mod commands;
+
+use opentally_core::OpenTallyEngine;
+use persistence::Database;
+use std::path::PathBuf;
+use std::sync::Arc;
+use tauri::Manager;
+
+pub struct AppState {
+    pub engine: Arc<OpenTallyEngine>,
+    pub db_path: PathBuf,
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .init();
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let data_dir = app
+                .path()
+                .app_data_dir()
+                .map_err(|e| format!("Failed resolving app data dir: {e}"))?;
+            let db_path = data_dir.join("opentally.db");
+            let db = Database::open(&db_path)
+                .map_err(|e| format!("Failed opening SQLite database: {e}"))?;
+            let engine = Arc::new(OpenTallyEngine::new(db));
+            if let Ok(rec) = engine.recover_interrupted_work() {
+                if rec.interrupted_import_jobs > 0 || rec.uncertain_posting_chunks > 0 {
+                    tracing::warn!(
+                        interrupted_jobs = rec.interrupted_import_jobs,
+                        uncertain_chunks = rec.uncertain_posting_chunks,
+                        "Startup crash recovery flagged interrupted work"
+                    );
+                }
+            }
+            app.manage(AppState { engine, db_path });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::workspace_list,
+            commands::workspace_create,
+            commands::workspace_list_companies,
+            commands::workspace_create_company,
+            commands::source_file_inspect,
+            commands::import_ingest_worksheet,
+            commands::source_file_list_rows,
+            commands::mapping_save_template,
+            commands::mapping_list_templates,
+            commands::import_run_pipeline,
+            commands::voucher_list_for_job,
+            commands::grouping_split_voucher,
+            commands::grouping_merge_vouchers,
+            commands::validation_list_issues,
+            commands::validation_resolve_issue,
+            commands::master_list,
+            commands::master_import_csv,
+            commands::master_analyze_job_ledgers,
+            commands::master_approve_mapping,
+            commands::batch_create,
+            commands::batch_list,
+            commands::batch_approve,
+            commands::batch_export,
+            commands::tally_connection_list,
+            commands::tally_connection_save,
+            commands::tally_connection_test,
+            commands::tally_connection_fetch_masters,
+            commands::posting_start,
+            commands::posting_list_chunks,
+            commands::posting_retry_chunk,
+            commands::reconciliation_list,
+            commands::reconciliation_record_manual,
+            commands::reconciliation_create_reversal,
+            commands::audit_list,
+            commands::backup_create,
+            commands::backup_verify,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running openTally desktop application");
+}

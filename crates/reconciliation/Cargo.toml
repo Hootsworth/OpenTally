@@ -1,0 +1,15 @@
+[package]
+name = "reconciliation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+accounting = { path = "../accounting" }
+chrono = { workspace = true }
+common = { path = "../common" }
+master-data = { path = "../master-data" }
+persistence = { path = "../persistence" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tally-adapter = { path = "../tally-adapter" }

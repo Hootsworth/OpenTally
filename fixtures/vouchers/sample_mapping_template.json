@@ -1,0 +1,22 @@
+{
+  "worksheet_name": "sample_vouchers.csv",
+  "header_row_1based": 1,
+  "headerless": false,
+  "date_locale": "Dmy",
+  "number_locale": "DotDecimal",
+  "default_currency": "INR",
+  "default_voucher_type": "Journal",
+  "voucher_type_rules": [],
+  "grouping_strategy": "CompositeKey",
+  "grouping_keys": ["VoucherType", "VoucherDate", "PartyLedger", "VoucherNumber"],
+  "field_mappings": [
+    { "target": "VoucherDate", "source": { "Column": { "col_index": 0, "col_name": "Date" } }, "transforms": [], "default_value": null, "required": true },
+    { "target": "VoucherType", "source": { "Column": { "col_index": 1, "col_name": "VoucherType" } }, "transforms": [], "default_value": "Journal", "required": true },
+    { "target": "VoucherNumber", "source": { "Column": { "col_index": 2, "col_name": "VoucherNumber" } }, "transforms": [], "default_value": null, "required": false },
+    { "target": "PartyLedger", "source": { "Column": { "col_index": 3, "col_name": "PartyLedger" } }, "transforms": [], "default_value": null, "required": false },
+    { "target": "LedgerName", "source": { "Column": { "col_index": 4, "col_name": "LedgerName" } }, "transforms": [], "default_value": null, "required": true },
+    { "target": "DrCrIndicator", "source": { "Column": { "col_index": 5, "col_name": "DrCr" } }, "transforms": [], "default_value": null, "required": true },
+    { "target": "Amount", "source": { "Column": { "col_index": 6, "col_name": "Amount" } }, "transforms": [], "default_value": null, "required": true },
+    { "target": "Narration", "source": { "Column": { "col_index": 7, "col_name": "Narration" } }, "transforms": [], "default_value": "", "required": false }
+  ]
+}
