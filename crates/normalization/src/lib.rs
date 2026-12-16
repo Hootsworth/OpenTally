@@ -250,9 +250,22 @@ fn validate_target_format(
     spec: &MappingSpec,
 ) -> std::result::Result<String, (String, String)> {
     match target {
-        TargetField::VoucherDate => parse_date_value(raw, spec.date_locale)
-            .map(|d| d.format("%Y-%m-%d").to_string())
-            .map_err(|e| (e.code().to_owned(), e.message().to_owned())),
+        TargetField::VoucherDate | TargetField::OriginalInvoiceDate => {
+            parse_date_value(raw, spec.date_locale)
+                .map(|d| d.format("%Y-%m-%d").to_string())
+                .map_err(|e| (e.code().to_owned(), e.message().to_owned()))
+        }
+        TargetField::PartyGstin => Ok(raw.trim().to_ascii_uppercase()),
+        TargetField::ReverseCharge => match raw.trim().to_ascii_lowercase().as_str() {
+            "yes" | "y" | "true" | "1" => Ok("true".to_owned()),
+            "no" | "n" | "false" | "0" => Ok("false".to_owned()),
+            _ => Err((
+                "NORM_BAD_BOOL".to_owned(),
+                format!(
+                    "Invalid boolean for ReverseCharge: '{raw}' (expected Yes/No or true/false)"
+                ),
+            )),
+        },
         TargetField::DebitAmount
         | TargetField::CreditAmount
         | TargetField::Amount

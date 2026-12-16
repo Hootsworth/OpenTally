@@ -264,6 +264,61 @@ pub fn serialize_vouchers_xml(company_name: &str, vouchers: &[CanonicalVoucher])
             );
         }
 
+        if let Some(tax) = v.tax_details.first() {
+            if let Some(gstin) = tax
+                .party_gstin
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                let _ = writeln!(out, "            <PARTYGSTIN>{}</PARTYGSTIN>", esc(gstin));
+            }
+            if let Some(pos) = tax
+                .place_of_supply
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                let _ = writeln!(
+                    out,
+                    "            <PLACEOFSUPPLY>{}</PLACEOFSUPPLY>",
+                    esc(pos)
+                );
+            }
+            if tax.reverse_charge {
+                out.push_str(
+                    "            <ISREVERSECHARGEAPPLICABLE>Yes</ISREVERSECHARGEAPPLICABLE>\n",
+                );
+            }
+            if let Some(orig_no) = tax
+                .original_invoice_number
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                let _ = writeln!(
+                    out,
+                    "            <ORIGINALINVOICENUMBER>{}</ORIGINALINVOICENUMBER>",
+                    esc(orig_no)
+                );
+            }
+            if let Some(orig_date) = tax.original_invoice_date {
+                let _ = writeln!(
+                    out,
+                    "            <ORIGINALINVOICEDATE>{}</ORIGINALINVOICEDATE>",
+                    orig_date.format("%Y%m%d")
+                );
+            }
+            if let Some(hsn) = tax
+                .hsn_sac
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                let _ = writeln!(out, "            <HSNCODE>{}</HSNCODE>", esc(hsn));
+            }
+        }
+
         for entry in &v.entries {
             let (is_deemed_positive, sign_prefix) = match entry.direction {
                 EntryDirection::Debit => ("Yes", "-"),

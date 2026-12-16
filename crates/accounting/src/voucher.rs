@@ -13,6 +13,8 @@ pub enum VoucherType {
     Receipt,
     Journal,
     Contra,
+    DebitNote,
+    CreditNote,
 }
 
 impl VoucherType {
@@ -25,6 +27,8 @@ impl VoucherType {
             Self::Receipt => "Receipt",
             Self::Journal => "Journal",
             Self::Contra => "Contra",
+            Self::DebitNote => "Debit Note",
+            Self::CreditNote => "Credit Note",
         }
     }
 
@@ -36,6 +40,8 @@ impl VoucherType {
             "receipt" | "receipts" => Some(Self::Receipt),
             "journal" | "jv" => Some(Self::Journal),
             "contra" => Some(Self::Contra),
+            "debit note" | "debit_note" | "debitnote" | "dn" => Some(Self::DebitNote),
+            "credit note" | "credit_note" | "creditnote" | "cn" => Some(Self::CreditNote),
             _ => None,
         }
     }
@@ -131,6 +137,16 @@ pub struct TaxDetail {
     pub igst_amount: Money,
     pub cess_amount: Money,
     pub hsn_sac: Option<String>,
+    #[serde(default)]
+    pub party_gstin: Option<String>,
+    #[serde(default)]
+    pub place_of_supply: Option<String>,
+    #[serde(default)]
+    pub reverse_charge: bool,
+    #[serde(default)]
+    pub original_invoice_number: Option<String>,
+    #[serde(default)]
+    pub original_invoice_date: Option<NaiveDate>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

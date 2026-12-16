@@ -1253,7 +1253,7 @@
   <div class="container promo-wrap">
     <div class="promo-banner" role="region" aria-label="Release announcement">
       <div class="promo-copy">
-        <span class="badge-new">v0.1.0</span>
+        <span class="badge-new">v0.3.0</span>
         <span><strong>openTally</strong> — Apache-2.0 open-source accounting workbench for Windows &amp; macOS</span>
       </div>
       <a class="btn-outline-sm" href="https://github.com/Hootsworth/OpenTally/releases">GitHub Releases</a>
@@ -1353,7 +1353,7 @@
           </div>
 
           <div class="hero-meta">
-            <span id="hero-download-meta">v0.1.0 · Apache-2.0 · Choose Windows or macOS installer</span>
+            <span id="hero-download-meta">v0.3.0 · Apache-2.0 · Choose Windows or macOS installer</span>
             <a class="meta-link" href="#downloads">All platforms &amp; installers</a>
           </div>
         </div>
@@ -1443,7 +1443,7 @@
         </div>
 
         <div class="release-status-banner" role="status" aria-live="polite">
-          <span id="release-status">Checking GitHub Releases for latest published v0.1.0 installers…</span>
+          <span id="release-status">Checking GitHub Releases for latest published v0.3.0 installers…</span>
           <a class="meta-link" href="https://github.com/Hootsworth/OpenTally/releases">Open Releases on GitHub</a>
         </div>
 
@@ -1752,7 +1752,7 @@ npm --prefix apps/desktop run tauri build</code></pre>
         detectedOs: "other",
         selectedOs: "windows",
         macArch: "apple-silicon",
-        releaseVersion: "v0.1.0",
+        releaseVersion: "v0.3.0",
         eventsWired: false,
         assets: {
           winMsi: RELEASES_LATEST_URL,
@@ -1895,7 +1895,7 @@ npm --prefix apps/desktop run tauri build</code></pre>
           return;
         }
 
-        var tag = typeof release.tag_name === "string" && release.tag_name ? release.tag_name : "v0.1.0";
+        var tag = typeof release.tag_name === "string" && release.tag_name ? release.tag_name : "v0.3.0";
         state.releaseVersion = tag;
         var fallback = typeof release.html_url === "string" ? release.html_url : RELEASES_LATEST_URL;
 

@@ -3,11 +3,13 @@
 //! and serializes writes per target company over configured HTTP endpoints.
 
 pub mod adapter;
+pub mod error_translator;
 pub mod parser;
 pub mod serializer;
 pub mod transport;
 
 pub use adapter::TallyXmlAdapter;
+pub use error_translator::{translate_line_error, translate_line_errors, TranslatedTallyError};
 pub use parser::{
     decode_tally_bytes, parse_companies_xml, parse_import_response_xml, parse_masters_xml,
 };

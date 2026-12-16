@@ -282,27 +282,63 @@ fn build_voucher_from_rows(
         }
 
         // Optional TaxDetail extraction
-        if let Some(taxable_str) = rec.get(TargetField::TaxableAmount) {
-            if let Ok(taxable_money) = Money::parse_decimal_str(taxable_str, currency.clone()) {
-                let cgst = parse_opt_money(rec.get(TargetField::CgstAmount), &currency);
-                let sgst = parse_opt_money(rec.get(TargetField::SgstAmount), &currency);
-                let igst = parse_opt_money(rec.get(TargetField::IgstAmount), &currency);
-                let cess = parse_opt_money(rec.get(TargetField::CessAmount), &currency);
-                tax_details.push(TaxDetail {
-                    tax_regime: "GST".to_owned(),
-                    supply_type: if igst.is_zero() {
-                        "IntraState".to_owned()
-                    } else {
-                        "InterState".to_owned()
-                    },
-                    taxable_amount: taxable_money,
-                    cgst_amount: cgst,
-                    sgst_amount: sgst,
-                    igst_amount: igst,
-                    cess_amount: cess,
-                    hsn_sac: rec.get(TargetField::HsnSac).map(ToOwned::to_owned),
-                });
-            }
+        let has_tax_meta = rec.get(TargetField::TaxableAmount).is_some()
+            || rec.get(TargetField::CgstAmount).is_some()
+            || rec.get(TargetField::SgstAmount).is_some()
+            || rec.get(TargetField::IgstAmount).is_some()
+            || rec.get(TargetField::CessAmount).is_some()
+            || rec.get(TargetField::HsnSac).is_some()
+            || rec.get(TargetField::PartyGstin).is_some()
+            || rec.get(TargetField::PlaceOfSupply).is_some()
+            || rec.get(TargetField::ReverseCharge).is_some()
+            || rec.get(TargetField::OriginalInvoiceNumber).is_some();
+
+        if has_tax_meta {
+            let taxable_money = rec
+                .get(TargetField::TaxableAmount)
+                .and_then(|s| Money::parse_decimal_str(s, currency.clone()).ok())
+                .unwrap_or_else(|| Money::zero(currency.clone()));
+            let cgst = parse_opt_money(rec.get(TargetField::CgstAmount), &currency);
+            let sgst = parse_opt_money(rec.get(TargetField::SgstAmount), &currency);
+            let igst = parse_opt_money(rec.get(TargetField::IgstAmount), &currency);
+            let cess = parse_opt_money(rec.get(TargetField::CessAmount), &currency);
+            let orig_date = rec
+                .get(TargetField::OriginalInvoiceDate)
+                .and_then(|s| NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d").ok());
+            tax_details.push(TaxDetail {
+                tax_regime: "GST".to_owned(),
+                supply_type: if igst.is_zero() {
+                    "IntraState".to_owned()
+                } else {
+                    "InterState".to_owned()
+                },
+                taxable_amount: taxable_money,
+                cgst_amount: cgst,
+                sgst_amount: sgst,
+                igst_amount: igst,
+                cess_amount: cess,
+                hsn_sac: rec
+                    .get(TargetField::HsnSac)
+                    .map(|s| s.trim().to_owned())
+                    .filter(|s| !s.is_empty()),
+                party_gstin: rec
+                    .get(TargetField::PartyGstin)
+                    .map(|s| s.trim().to_ascii_uppercase())
+                    .filter(|s| !s.is_empty()),
+                place_of_supply: rec
+                    .get(TargetField::PlaceOfSupply)
+                    .map(|s| s.trim().to_owned())
+                    .filter(|s| !s.is_empty()),
+                reverse_charge: rec
+                    .get(TargetField::ReverseCharge)
+                    .map(|s| s.trim().eq_ignore_ascii_case("true"))
+                    .unwrap_or(false),
+                original_invoice_number: rec
+                    .get(TargetField::OriginalInvoiceNumber)
+                    .map(|s| s.trim().to_owned())
+                    .filter(|s| !s.is_empty()),
+                original_invoice_date: orig_date,
+            });
         }
 
         // Optional InventoryLine extraction

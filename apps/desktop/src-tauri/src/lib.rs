@@ -1,14 +1,21 @@
 pub mod commands;
 
-use opentally_core::OpenTallyEngine;
+use accounting::CanonicalVoucher;
+use common::ImportJobId;
+use opentally_core::{CancellationToken, OpenTallyEngine};
 use persistence::Database;
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use tauri::Manager;
+
+pub type UndoRedoStacks = (Vec<Vec<CanonicalVoucher>>, Vec<Vec<CanonicalVoucher>>);
 
 pub struct AppState {
     pub engine: Arc<OpenTallyEngine>,
     pub db_path: PathBuf,
+    pub active_cancellations: Mutex<HashMap<String, CancellationToken>>,
+    pub undo_history: Mutex<HashMap<ImportJobId, UndoRedoStacks>>,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -40,7 +47,12 @@ pub fn run() {
                     );
                 }
             }
-            app.manage(AppState { engine, db_path });
+            app.manage(AppState {
+                engine,
+                db_path,
+                active_cancellations: Mutex::new(HashMap::new()),
+                undo_history: Mutex::new(HashMap::new()),
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -55,10 +67,17 @@ pub fn run() {
             commands::mapping_list_templates,
             commands::import_run_pipeline,
             commands::voucher_list_for_job,
+            commands::voucher_update_inline,
+            commands::voucher_bulk_edit,
+            commands::voucher_undo,
+            commands::voucher_redo,
             commands::grouping_split_voucher,
             commands::grouping_merge_vouchers,
             commands::validation_list_issues,
             commands::validation_resolve_issue,
+            commands::validation_bulk_acknowledge_warnings,
+            commands::operation_cancel,
+            commands::tally_translate_line_errors,
             commands::master_list,
             commands::master_import_csv,
             commands::master_analyze_job_ledgers,

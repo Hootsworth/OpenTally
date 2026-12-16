@@ -1,11 +1,14 @@
 use crate::AppState;
-use accounting::{CanonicalVoucher, MasterMatchStatus, ValidationState};
+use accounting::{
+    apply_voucher_round_off, CanonicalVoucher, EntryDirection, LedgerReference, MasterMatchStatus,
+    PostingState, RoundOffConfig, ValidationState, VoucherEntry, VoucherType,
+};
 use batch::BatchState;
 use chrono::{NaiveDate, Utc};
 use common::{
     AppError, BatchId, CompanyId, ConnectionId, ImportJobId, MappingVersionId, MasterId, Money,
-    PostingChunkId, SourceFileId, SourceRowId, ValidationIssueId, VoucherId, WorksheetId,
-    WorkspaceId,
+    PostingChunkId, SourceFileId, SourceRowId, ValidationIssueId, VoucherEntryId, VoucherId,
+    WorksheetId, WorkspaceId,
 };
 use file_export::{ExportFormat, ExportScope};
 use grouping::{merge_voucher_groups, split_voucher_group, GroupingStrategy};
@@ -23,9 +26,12 @@ use persistence::{
 use reconciliation::{
     build_manual_reconciliation, create_reversal_vouchers, ChunkStatus, ReconciliationOutcome,
 };
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+use std::str::FromStr;
 use tally_adapter::{EndpointConfig, TallyAdapter, TallyReleaseProfile};
+use tally_xml::translate_line_errors;
 use tauri::{Emitter, State};
 use validation::{
     validate_vouchers, HistoricalVoucherFingerprint, ResolutionStatus, Severity, ValidationContext,
@@ -166,6 +172,23 @@ pub struct VoucherEntryDto {
 }
 
 #[derive(Serialize)]
+pub struct TaxDetailDto {
+    pub tax_regime: String,
+    pub supply_type: String,
+    pub taxable_amount: String,
+    pub cgst_amount: String,
+    pub sgst_amount: String,
+    pub igst_amount: String,
+    pub cess_amount: String,
+    pub hsn_sac: Option<String>,
+    pub party_gstin: Option<String>,
+    pub place_of_supply: Option<String>,
+    pub reverse_charge: bool,
+    pub original_invoice_number: Option<String>,
+    pub original_invoice_date: Option<String>,
+}
+
+#[derive(Serialize)]
 pub struct VoucherDto {
     pub id: String,
     pub voucher_type: String,
@@ -185,6 +208,65 @@ pub struct VoucherDto {
     pub row_numbers: Vec<usize>,
     pub cell_refs: Vec<String>,
     pub entries: Vec<VoucherEntryDto>,
+    pub tax_details: Vec<TaxDetailDto>,
+}
+
+#[derive(Deserialize)]
+pub struct VoucherEntryEditDto {
+    pub id: Option<String>,
+    pub ledger_name: String,
+    pub direction: String,
+    pub amount: String,
+    pub is_party_line: bool,
+}
+
+#[derive(Deserialize)]
+pub struct VoucherInlineEditInputDto {
+    pub voucher_id: String,
+    pub voucher_type: String,
+    pub voucher_date: String,
+    pub voucher_number: String,
+    pub reference: String,
+    pub party_ledger: Option<String>,
+    pub narration: String,
+    pub entries: Vec<VoucherEntryEditDto>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind")]
+pub enum BulkEditOperationDto {
+    ReplaceLedger {
+        from: String,
+        to: String,
+    },
+    SetVoucherType {
+        voucher_type: String,
+    },
+    FindReplaceNarration {
+        find: String,
+        replace: String,
+    },
+    ApplyRoundOff {
+        ledger_name: String,
+        max_tolerance: String,
+    },
+}
+
+#[derive(Serialize)]
+pub struct VoucherMutationResultDto {
+    pub vouchers: Vec<VoucherDto>,
+    pub issues: Vec<ValidationIssueDto>,
+    pub modified_count: usize,
+    pub can_undo: bool,
+    pub can_redo: bool,
+}
+
+#[derive(Serialize)]
+pub struct TranslatedTallyErrorDto {
+    pub raw: String,
+    pub category: String,
+    pub summary: String,
+    pub suggested_fix: String,
 }
 
 #[derive(Serialize)]
@@ -368,7 +450,77 @@ fn voucher_to_dto(v: &CanonicalVoucher) -> VoucherDto {
                 match_status: format!("{:?}", e.ledger.match_status),
             })
             .collect(),
+        tax_details: v
+            .tax_details
+            .iter()
+            .map(|t| TaxDetailDto {
+                tax_regime: t.tax_regime.clone(),
+                supply_type: t.supply_type.clone(),
+                taxable_amount: t.taxable_amount.to_canonical_string(),
+                cgst_amount: t.cgst_amount.to_canonical_string(),
+                sgst_amount: t.sgst_amount.to_canonical_string(),
+                igst_amount: t.igst_amount.to_canonical_string(),
+                cess_amount: t.cess_amount.to_canonical_string(),
+                hsn_sac: t.hsn_sac.clone(),
+                party_gstin: t.party_gstin.clone(),
+                place_of_supply: t.place_of_supply.clone(),
+                reverse_charge: t.reverse_charge,
+                original_invoice_number: t.original_invoice_number.clone(),
+                original_invoice_date: t
+                    .original_invoice_date
+                    .map(|d| d.format("%Y-%m-%d").to_string()),
+            })
+            .collect(),
     }
+}
+
+struct CancelGuard<'a> {
+    map: &'a std::sync::Mutex<std::collections::HashMap<String, CancellationToken>>,
+    key: String,
+}
+
+impl<'a> CancelGuard<'a> {
+    fn register(
+        map: &'a std::sync::Mutex<std::collections::HashMap<String, CancellationToken>>,
+        key: impl Into<String>,
+    ) -> (Self, CancellationToken) {
+        let key = key.into();
+        let token = CancellationToken::new();
+        if let Ok(mut guard) = map.lock() {
+            guard.insert(key.clone(), token.clone());
+        }
+        (Self { map, key }, token)
+    }
+}
+
+impl Drop for CancelGuard<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut guard) = self.map.lock() {
+            guard.remove(&self.key);
+        }
+    }
+}
+
+const MAX_UNDO_SNAPSHOTS: usize = 25;
+
+fn push_undo_snapshot(state: &AppState, job_id: ImportJobId, snapshot: Vec<CanonicalVoucher>) {
+    if let Ok(mut guard) = state.undo_history.lock() {
+        let entry = guard.entry(job_id).or_default();
+        if entry.0.len() >= MAX_UNDO_SNAPSHOTS {
+            entry.0.remove(0);
+        }
+        entry.0.push(snapshot);
+        entry.1.clear();
+    }
+}
+
+fn undo_flags(state: &AppState, job_id: ImportJobId) -> (bool, bool) {
+    if let Ok(guard) = state.undo_history.lock() {
+        if let Some((undo, redo)) = guard.get(&job_id) {
+            return (!undo.is_empty(), !redo.is_empty());
+        }
+    }
+    (false, false)
 }
 
 fn parse_target_field(raw: &str) -> Result<TargetField, String> {
@@ -709,7 +861,9 @@ pub fn import_ingest_worksheet(
         .map_err(to_ipc_err)?
         .ok_or_else(|| "[ERR_SH_NOT_FOUND] Worksheet not found".to_owned())?;
 
-    let cancel = CancellationToken::new();
+    let (_cancel_guard, cancel) =
+        CancelGuard::register(&state.active_cancellations, worksheet_id.clone());
+    let op_id = worksheet_id;
     let (job, rep) = state
         .engine
         .ingest_worksheet(
@@ -723,6 +877,7 @@ pub fn import_ingest_worksheet(
                 let _ = app.emit(
                     "opentally://progress",
                     serde_json::json!({
+                        "operation_id": op_id,
                         "job_id": ev.job_id,
                         "stage": ev.stage,
                         "processed": ev.processed,
@@ -972,7 +1127,9 @@ pub fn grouping_split_voucher(
         .map_err(to_ipc_err)?
         .ok_or_else(|| "[ERR_JOB_NOT_FOUND] Import job not found".to_owned())?;
     let mut vouchers = load_job_vouchers(&state, job_id)?;
+    let before = vouchers.clone();
     split_voucher_group(&mut vouchers, vid, &rids).map_err(to_ipc_err)?;
+    push_undo_snapshot(&state, job_id, before);
     let ctx = build_val_ctx(&state, job.company_id)?;
     persist_revalidated_vouchers(&state, job_id, &mut vouchers, &ctx)?;
     WorkspaceRepository::new(&state.engine.db)
@@ -1008,7 +1165,9 @@ pub fn grouping_merge_vouchers(
         .map_err(to_ipc_err)?
         .ok_or_else(|| "[ERR_JOB_NOT_FOUND] Import job not found".to_owned())?;
     let mut vouchers = load_job_vouchers(&state, job_id)?;
+    let before = vouchers.clone();
     merge_voucher_groups(&mut vouchers, target_vid, &src_vids).map_err(to_ipc_err)?;
+    push_undo_snapshot(&state, job_id, before);
     let ctx = build_val_ctx(&state, job.company_id)?;
     persist_revalidated_vouchers(&state, job_id, &mut vouchers, &ctx)?;
     WorkspaceRepository::new(&state.engine.db)
@@ -1023,6 +1182,456 @@ pub fn grouping_merge_vouchers(
         )
         .map_err(to_ipc_err)?;
     Ok(vouchers.iter().map(voucher_to_dto).collect())
+}
+
+#[tauri::command]
+pub fn voucher_update_inline(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    import_job_id: String,
+    input: VoucherInlineEditInputDto,
+) -> Result<VoucherMutationResultDto, String> {
+    let ws_id = parse_uuid(&workspace_id, WorkspaceId::parse)?;
+    let job_id = parse_uuid(&import_job_id, ImportJobId::parse)?;
+    let vid = parse_uuid(&input.voucher_id, VoucherId::parse)?;
+
+    let vtype = VoucherType::parse(&input.voucher_type).ok_or_else(|| {
+        format!(
+            "[ERR_VCH_TYPE] Unsupported voucher type '{}'",
+            input.voucher_type
+        )
+    })?;
+    let vdate = NaiveDate::parse_from_str(input.voucher_date.trim(), "%Y-%m-%d")
+        .map_err(|e| format!("[ERR_VCH_DATE] Invalid date '{}': {e}", input.voucher_date))?;
+
+    let imp_repo = ImportRepository::new(&state.engine.db);
+    let job = imp_repo
+        .get_import_job(job_id)
+        .map_err(to_ipc_err)?
+        .ok_or_else(|| "[ERR_JOB_NOT_FOUND] Import job not found".to_owned())?;
+
+    let mut vouchers = load_job_vouchers(&state, job_id)?;
+    let before = vouchers.clone();
+    let idx = vouchers
+        .iter()
+        .position(|v| v.id == vid)
+        .ok_or_else(|| "[ERR_VCH_NOT_FOUND] Voucher not found".to_owned())?;
+
+    if vouchers[idx].posting_state != PostingState::Unposted {
+        return Err("[ERR_VCH_LOCKED] Only Unposted vouchers can be edited inline".to_owned());
+    }
+
+    let cur = vouchers[idx].currency.clone();
+    let existing_entries = &vouchers[idx].entries;
+    let default_rows = vouchers[idx].provenance.source_row_ids.clone();
+    let mut new_entries = Vec::with_capacity(input.entries.len());
+    for entry_in in &input.entries {
+        let ledger_trimmed = entry_in.ledger_name.trim();
+        if ledger_trimmed.is_empty() {
+            return Err("[ERR_EMPTY_LEDGER] Ledger name cannot be empty".to_owned());
+        }
+        let dir = match entry_in.direction.trim().to_ascii_lowercase().as_str() {
+            "debit" | "dr" => EntryDirection::Debit,
+            "credit" | "cr" => EntryDirection::Credit,
+            _ => {
+                return Err(format!(
+                    "[ERR_ENTRY_DIR] Invalid entry direction '{}'",
+                    entry_in.direction
+                ))
+            }
+        };
+        let amt =
+            Money::parse_decimal_str(entry_in.amount.trim(), cur.clone()).map_err(to_ipc_err)?;
+        if amt.is_zero() || amt.is_negative() {
+            return Err("[ERR_ENTRY_AMT] Entry amount must be strictly positive".to_owned());
+        }
+        let eid = match entry_in.id.as_deref() {
+            Some(raw) if !raw.trim().is_empty() => parse_uuid(raw, VoucherEntryId::parse)?,
+            _ => VoucherEntryId::new(),
+        };
+        let prev = existing_entries.iter().find(|e| e.id == eid);
+        let match_status = prev
+            .filter(|e| e.ledger.ledger_name == ledger_trimmed)
+            .map(|e| e.ledger.match_status)
+            .unwrap_or(MasterMatchStatus::Unresolved);
+        new_entries.push(VoucherEntry {
+            id: eid,
+            ledger: LedgerReference {
+                ledger_name: ledger_trimmed.to_owned(),
+                master_id: prev
+                    .filter(|e| e.ledger.ledger_name == ledger_trimmed)
+                    .and_then(|e| e.ledger.master_id),
+                match_status,
+            },
+            direction: dir,
+            amount: amt,
+            is_party_line: entry_in.is_party_line,
+            bill_allocations: prev.map(|e| e.bill_allocations.clone()).unwrap_or_default(),
+            cost_centre_allocations: prev
+                .map(|e| e.cost_centre_allocations.clone())
+                .unwrap_or_default(),
+            source_row_ids: prev
+                .map(|e| e.source_row_ids.clone())
+                .unwrap_or_else(|| default_rows.clone()),
+        });
+    }
+
+    let v = &mut vouchers[idx];
+    v.voucher_type = vtype;
+    v.voucher_date = vdate;
+    v.voucher_number = input.voucher_number.trim().to_owned();
+    v.reference = input.reference.trim().to_owned();
+    v.party_ledger = input
+        .party_ledger
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(LedgerReference::unresolved);
+    v.narration = input.narration.trim().to_owned();
+    v.entries = new_entries;
+    v.validation_state = ValidationState::Pending;
+
+    push_undo_snapshot(&state, job_id, before);
+    let ctx = build_val_ctx(&state, job.company_id)?;
+    persist_revalidated_vouchers(&state, job_id, &mut vouchers, &ctx)?;
+    WorkspaceRepository::new(&state.engine.db)
+        .append_audit_event(
+            ws_id,
+            "voucher",
+            &vid.to_string(),
+            "voucher.inline_edited",
+            "operator",
+            &format!(
+                "Edited voucher {} {} inline",
+                vtype.as_str(),
+                input.voucher_number
+            ),
+            "{}",
+        )
+        .map_err(to_ipc_err)?;
+
+    let issues = db_issues_to_dto(
+        imp_repo
+            .list_validation_issues(job_id)
+            .map_err(to_ipc_err)?,
+    );
+    let (can_undo, can_redo) = undo_flags(&state, job_id);
+    Ok(VoucherMutationResultDto {
+        vouchers: vouchers.iter().map(voucher_to_dto).collect(),
+        issues,
+        modified_count: 1,
+        can_undo,
+        can_redo,
+    })
+}
+
+#[tauri::command]
+pub fn voucher_bulk_edit(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    import_job_id: String,
+    voucher_ids: Vec<String>,
+    operation: BulkEditOperationDto,
+) -> Result<VoucherMutationResultDto, String> {
+    let ws_id = parse_uuid(&workspace_id, WorkspaceId::parse)?;
+    let job_id = parse_uuid(&import_job_id, ImportJobId::parse)?;
+    let target_ids: BTreeSet<VoucherId> = voucher_ids
+        .iter()
+        .map(|s| parse_uuid(s, VoucherId::parse))
+        .collect::<Result<BTreeSet<_>, _>>()?;
+
+    let imp_repo = ImportRepository::new(&state.engine.db);
+    let job = imp_repo
+        .get_import_job(job_id)
+        .map_err(to_ipc_err)?
+        .ok_or_else(|| "[ERR_JOB_NOT_FOUND] Import job not found".to_owned())?;
+
+    let mut vouchers = load_job_vouchers(&state, job_id)?;
+    let before = vouchers.clone();
+    let mut modified_count = 0usize;
+
+    let round_cfg = match &operation {
+        BulkEditOperationDto::ApplyRoundOff {
+            ledger_name,
+            max_tolerance,
+        } => {
+            let tol = Decimal::from_str(max_tolerance.trim()).map_err(|e| {
+                format!("[ERR_ROUND_TOLERANCE] Invalid decimal tolerance '{max_tolerance}': {e}")
+            })?;
+            Some(RoundOffConfig {
+                enabled: true,
+                ledger_name: ledger_name.trim().to_owned(),
+                max_tolerance: tol,
+            })
+        }
+        _ => None,
+    };
+
+    for v in &mut vouchers {
+        if (!target_ids.is_empty() && !target_ids.contains(&v.id))
+            || v.posting_state != PostingState::Unposted
+        {
+            continue;
+        }
+        let mut changed = false;
+        match &operation {
+            BulkEditOperationDto::ReplaceLedger { from, to } => {
+                let from_t = from.trim();
+                let to_t = to.trim();
+                if from_t.is_empty() || to_t.is_empty() {
+                    return Err(
+                        "[ERR_EMPTY_LEDGER] Both source and target ledger names are required"
+                            .to_owned(),
+                    );
+                }
+                if let Some(p) = &mut v.party_ledger {
+                    if p.ledger_name.eq_ignore_ascii_case(from_t) {
+                        *p = LedgerReference::unresolved(to_t);
+                        changed = true;
+                    }
+                }
+                for e in &mut v.entries {
+                    if e.ledger.ledger_name.eq_ignore_ascii_case(from_t) {
+                        e.ledger = LedgerReference::unresolved(to_t);
+                        changed = true;
+                    }
+                }
+            }
+            BulkEditOperationDto::SetVoucherType { voucher_type } => {
+                let parsed = VoucherType::parse(voucher_type).ok_or_else(|| {
+                    format!("[ERR_VCH_TYPE] Unsupported voucher type '{voucher_type}'")
+                })?;
+                if v.voucher_type != parsed {
+                    v.voucher_type = parsed;
+                    changed = true;
+                }
+            }
+            BulkEditOperationDto::FindReplaceNarration { find, replace } => {
+                if !find.is_empty() && v.narration.contains(find.as_str()) {
+                    v.narration = v.narration.replace(find.as_str(), replace.as_str());
+                    changed = true;
+                }
+            }
+            BulkEditOperationDto::ApplyRoundOff { .. } => {
+                if let Some(cfg) = &round_cfg {
+                    if apply_voucher_round_off(v, cfg).map_err(to_ipc_err)? {
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if changed {
+            v.validation_state = ValidationState::Pending;
+            modified_count += 1;
+        }
+    }
+
+    if modified_count > 0 {
+        push_undo_snapshot(&state, job_id, before);
+        let ctx = build_val_ctx(&state, job.company_id)?;
+        persist_revalidated_vouchers(&state, job_id, &mut vouchers, &ctx)?;
+        WorkspaceRepository::new(&state.engine.db)
+            .append_audit_event(
+                ws_id,
+                "voucher_batch",
+                &job_id.to_string(),
+                "voucher.bulk_edited",
+                "operator",
+                &format!("Bulk edited {modified_count} voucher(s)"),
+                "{}",
+            )
+            .map_err(to_ipc_err)?;
+    }
+
+    let issues = db_issues_to_dto(
+        imp_repo
+            .list_validation_issues(job_id)
+            .map_err(to_ipc_err)?,
+    );
+    let (can_undo, can_redo) = undo_flags(&state, job_id);
+    Ok(VoucherMutationResultDto {
+        vouchers: vouchers.iter().map(voucher_to_dto).collect(),
+        issues,
+        modified_count,
+        can_undo,
+        can_redo,
+    })
+}
+
+#[tauri::command]
+pub fn voucher_undo(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    import_job_id: String,
+) -> Result<VoucherMutationResultDto, String> {
+    voucher_undo_or_redo(state, workspace_id, import_job_id, true)
+}
+
+#[tauri::command]
+pub fn voucher_redo(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    import_job_id: String,
+) -> Result<VoucherMutationResultDto, String> {
+    voucher_undo_or_redo(state, workspace_id, import_job_id, false)
+}
+
+fn voucher_undo_or_redo(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    import_job_id: String,
+    is_undo: bool,
+) -> Result<VoucherMutationResultDto, String> {
+    let ws_id = parse_uuid(&workspace_id, WorkspaceId::parse)?;
+    let job_id = parse_uuid(&import_job_id, ImportJobId::parse)?;
+    let imp_repo = ImportRepository::new(&state.engine.db);
+    let job = imp_repo
+        .get_import_job(job_id)
+        .map_err(to_ipc_err)?
+        .ok_or_else(|| "[ERR_JOB_NOT_FOUND] Import job not found".to_owned())?;
+    let current = load_job_vouchers(&state, job_id)?;
+
+    let mut restored = {
+        let mut guard = state
+            .undo_history
+            .lock()
+            .map_err(|_| "[ERR_LOCK] Undo stack mutex poisoned".to_owned())?;
+        let (undo, redo) = guard.entry(job_id).or_default();
+        if is_undo {
+            let prev = undo
+                .pop()
+                .ok_or_else(|| "[ERR_NO_UNDO] Nothing to undo".to_owned())?;
+            redo.push(current);
+            prev
+        } else {
+            let next = redo
+                .pop()
+                .ok_or_else(|| "[ERR_NO_REDO] Nothing to redo".to_owned())?;
+            undo.push(current);
+            next
+        }
+    };
+
+    let ctx = build_val_ctx(&state, job.company_id)?;
+    persist_revalidated_vouchers(&state, job_id, &mut restored, &ctx)?;
+    WorkspaceRepository::new(&state.engine.db)
+        .append_audit_event(
+            ws_id,
+            "voucher_batch",
+            &job_id.to_string(),
+            if is_undo {
+                "voucher.undo"
+            } else {
+                "voucher.redo"
+            },
+            "operator",
+            if is_undo {
+                "Reverted voucher edits via Undo"
+            } else {
+                "Reapplied voucher edits via Redo"
+            },
+            "{}",
+        )
+        .map_err(to_ipc_err)?;
+
+    let issues = db_issues_to_dto(
+        imp_repo
+            .list_validation_issues(job_id)
+            .map_err(to_ipc_err)?,
+    );
+    let (can_undo, can_redo) = undo_flags(&state, job_id);
+    Ok(VoucherMutationResultDto {
+        vouchers: restored.iter().map(voucher_to_dto).collect(),
+        issues,
+        modified_count: restored.len(),
+        can_undo,
+        can_redo,
+    })
+}
+
+#[tauri::command]
+pub fn validation_bulk_acknowledge_warnings(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    import_job_id: String,
+    code_filter: Option<String>,
+    note: String,
+) -> Result<usize, String> {
+    let ws_id = parse_uuid(&workspace_id, WorkspaceId::parse)?;
+    let job_id = parse_uuid(&import_job_id, ImportJobId::parse)?;
+    let issues = ImportRepository::new(&state.engine.db)
+        .list_validation_issues(job_id)
+        .map_err(to_ipc_err)?;
+
+    let mut count = 0usize;
+    for issue in issues {
+        if issue.severity != "Warning" || issue.resolution_status != "Open" {
+            continue;
+        }
+        if let Some(code) = code_filter
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            if issue.code != code {
+                continue;
+            }
+        }
+        state
+            .engine
+            .resolve_validation_issue(
+                ws_id,
+                job_id,
+                issue.id,
+                ResolutionStatus::AcknowledgedWarning,
+                "operator",
+                &note,
+            )
+            .map_err(to_ipc_err)?;
+        count += 1;
+    }
+
+    if count > 0 {
+        WorkspaceRepository::new(&state.engine.db)
+            .append_audit_event(
+                ws_id,
+                "validation",
+                &job_id.to_string(),
+                "validation.bulk_acknowledged",
+                "operator",
+                &format!("Bulk acknowledged {count} open warning(s)"),
+                "{}",
+            )
+            .map_err(to_ipc_err)?;
+    }
+
+    Ok(count)
+}
+
+#[tauri::command]
+pub fn operation_cancel(state: State<'_, AppState>, operation_id: String) -> Result<bool, String> {
+    let guard = state
+        .active_cancellations
+        .lock()
+        .map_err(|_| "[ERR_LOCK] Cancellation registry poisoned".to_owned())?;
+    if let Some(tok) = guard.get(operation_id.trim()) {
+        tok.cancel();
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+#[tauri::command]
+pub fn tally_translate_line_errors(line_errors: Vec<String>) -> Vec<TranslatedTallyErrorDto> {
+    translate_line_errors(&line_errors)
+        .into_iter()
+        .map(|t| TranslatedTallyErrorDto {
+            raw: t.raw,
+            category: t.category,
+            summary: t.summary,
+            suggested_fix: t.suggested_fix,
+        })
+        .collect()
 }
 
 #[tauri::command]
@@ -1651,7 +2260,8 @@ pub async fn posting_start(
         .collect::<Result<Vec<_>, _>>()?;
 
     let ep = conn_record_to_endpoint(&conn);
-    let cancel = CancellationToken::new();
+    let (_cancel_guard, cancel) =
+        CancelGuard::register(&state.active_cancellations, batch_id.clone());
     let (plan_id, final_state) = state
         .engine
         .post_approved_batch_xml(

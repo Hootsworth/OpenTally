@@ -99,6 +99,22 @@ export interface VoucherEntryDto {
   match_status: string;
 }
 
+export interface TaxDetailDto {
+  tax_regime: string;
+  supply_type: string;
+  taxable_amount: string;
+  cgst_amount: string;
+  sgst_amount: string;
+  igst_amount: string;
+  cess_amount: string;
+  hsn_sac: string | null;
+  party_gstin: string | null;
+  place_of_supply: string | null;
+  reverse_charge: boolean;
+  original_invoice_number: string | null;
+  original_invoice_date: string | null;
+}
+
 export interface VoucherDto {
   id: string;
   voucher_type: string;
@@ -118,6 +134,56 @@ export interface VoucherDto {
   row_numbers: number[];
   cell_refs: string[];
   entries: VoucherEntryDto[];
+  tax_details?: TaxDetailDto[];
+}
+
+export interface ProgressEventDto {
+  operation_id?: string;
+  job_id: string;
+  stage: string;
+  processed: number;
+  total: number;
+  message: string;
+}
+
+export interface VoucherEntryEditDto {
+  id?: string | null;
+  ledger_name: string;
+  direction: "Debit" | "Credit";
+  amount: string;
+  is_party_line: boolean;
+}
+
+export interface VoucherInlineEditInputDto {
+  voucher_id: string;
+  voucher_type: string;
+  voucher_date: string;
+  voucher_number: string;
+  reference: string;
+  party_ledger: string | null;
+  narration: string;
+  entries: VoucherEntryEditDto[];
+}
+
+export type BulkEditOperationDto =
+  | { kind: "ReplaceLedger"; from: string; to: string }
+  | { kind: "SetVoucherType"; voucher_type: string }
+  | { kind: "FindReplaceNarration"; find: string; replace: string }
+  | { kind: "ApplyRoundOff"; ledger_name: string; max_tolerance: string };
+
+export interface VoucherMutationResultDto {
+  vouchers: VoucherDto[];
+  issues: ValidationIssueDto[];
+  modified_count: number;
+  can_undo: boolean;
+  can_redo: boolean;
+}
+
+export interface TranslatedTallyErrorDto {
+  raw: string;
+  category: string;
+  summary: string;
+  suggested_fix: string;
 }
 
 export interface ValidationIssueDto {

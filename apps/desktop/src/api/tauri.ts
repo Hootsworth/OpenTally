@@ -3,6 +3,7 @@ import type {
   AuditEventDto,
   BackupManifestDto,
   BatchDto,
+  BulkEditOperationDto,
   CompanyProfileDto,
   ConnectionTestDto,
   ExportResultDto,
@@ -16,8 +17,11 @@ import type {
   SourceFileInspectionDto,
   SourceRowDto,
   TallyConnectionDto,
+  TranslatedTallyErrorDto,
   ValidationIssueDto,
   VoucherDto,
+  VoucherInlineEditInputDto,
+  VoucherMutationResultDto,
   WorkspaceDto,
 } from "../types/ipc";
 
@@ -105,6 +109,36 @@ export const api = {
   // Vouchers & Grouping
   voucherListForJob: (importJobId: string) =>
     callBackend<VoucherDto[]>("voucher_list_for_job", { importJobId }),
+  voucherUpdateInline: (
+    workspaceId: string,
+    importJobId: string,
+    input: VoucherInlineEditInputDto
+  ) =>
+    callBackend<VoucherMutationResultDto>("voucher_update_inline", {
+      workspaceId,
+      importJobId,
+      input,
+    }),
+  voucherBulkEdit: (
+    workspaceId: string,
+    importJobId: string,
+    voucherIds: string[],
+    operation: BulkEditOperationDto
+  ) =>
+    callBackend<VoucherMutationResultDto>("voucher_bulk_edit", {
+      workspaceId,
+      importJobId,
+      voucherIds,
+      operation,
+    }),
+  voucherUndo: (workspaceId: string, importJobId: string) =>
+    callBackend<VoucherMutationResultDto>("voucher_undo", { workspaceId, importJobId }),
+  voucherRedo: (workspaceId: string, importJobId: string) =>
+    callBackend<VoucherMutationResultDto>("voucher_redo", { workspaceId, importJobId }),
+  operationCancel: (operationId: string) =>
+    callBackend<boolean>("operation_cancel", { operationId }),
+  tallyTranslateLineErrors: (lineErrors: string[]) =>
+    callBackend<TranslatedTallyErrorDto[]>("tally_translate_line_errors", { lineErrors }),
   groupingSplitVoucher: (importJobId: string, voucherId: string, splitRowIds: string[]) =>
     callBackend<VoucherDto[]>("grouping_split_voucher", { importJobId, voucherId, splitRowIds }),
   groupingMergeVouchers: (importJobId: string, targetVoucherId: string, sourceVoucherIds: string[]) =>
@@ -124,6 +158,12 @@ export const api = {
     newStatus: "Resolved" | "AcknowledgedWarning";
     note: string;
   }) => callBackend<void>("validation_resolve_issue", input),
+  validationBulkAcknowledgeWarnings: (input: {
+    workspaceId: string;
+    importJobId: string;
+    codeFilter: string | null;
+    note: string;
+  }) => callBackend<number>("validation_bulk_acknowledge_warnings", input),
 
   // Masters
   masterList: (companyId: string) =>

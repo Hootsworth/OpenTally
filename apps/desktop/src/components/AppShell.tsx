@@ -60,6 +60,8 @@ export const AppShell: React.FC<{
     busy,
     error,
     notice,
+    progress,
+    cancelActiveOperation,
     clearMessages,
     issues,
   } = useWorkbench();
@@ -157,9 +159,10 @@ export const AppShell: React.FC<{
         {/* Search well (DESIGN.md search-input-header) */}
         <div className="search-well" style={{ minWidth: 280, flex: "1 1 320px", maxWidth: 460 }}>
           <input
+            id="global-search-input"
             type="search"
             aria-label="Filter current view"
-            placeholder="Filter vouchers, ledgers, issues, or rows..."
+            placeholder="Filter vouchers, ledgers, issues, or rows... ( / )"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
           />
@@ -228,6 +231,30 @@ export const AppShell: React.FC<{
               aria-label="Dismiss preview notice"
             >
               <X size={12} /> Dismiss
+            </button>
+          </div>
+        )}
+
+        {progress && (
+          <div
+            role="status"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              padding: "10px 16px",
+              borderRadius: "var(--radius-full)",
+              backgroundColor: "var(--color-surface-tab)",
+              border: "1px solid var(--color-hairline)",
+            }}
+          >
+            <span style={{ fontSize: 13, fontWeight: 600 }}>
+              {progress.stage}: {progress.message} ({progress.processed}
+              {progress.total > 0 ? ` / ${progress.total}` : ""})
+            </span>
+            <button type="button" className="btn-outline-sm" onClick={() => void cancelActiveOperation()}>
+              Cancel
             </button>
           </div>
         )}

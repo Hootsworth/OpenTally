@@ -3,6 +3,7 @@ import { api } from "../api/tauri";
 import type {
   AuditEventDto,
   BatchDto,
+  BulkEditOperationDto,
   CompanyProfileDto,
   ConnectionTestDto,
   ExportResultDto,
@@ -11,12 +12,14 @@ import type {
   MasterDto,
   MasterMatchSuggestionDto,
   PostingChunkDto,
+  ProgressEventDto,
   ReconciliationDto,
   SourceFileInspectionDto,
   SourceRowDto,
   TallyConnectionDto,
   ValidationIssueDto,
   VoucherDto,
+  VoucherInlineEditInputDto,
   WorkspaceDto,
 } from "../types/ipc";
 
@@ -40,6 +43,10 @@ interface WorkbenchState {
   busy: boolean;
   error: string | null;
   notice: string | null;
+  progress: ProgressEventDto | null;
+  activeOperationId: string | null;
+  canUndo: boolean;
+  canRedo: boolean;
 
   workspaces: WorkspaceDto[];
   activeWorkspaceId: string | null;
@@ -76,6 +83,8 @@ interface WorkbenchState {
   clearMessages: () => void;
   setError: (msg: string | null) => void;
   setNotice: (msg: string | null) => void;
+  setProgress: (p: ProgressEventDto | null) => void;
+  cancelActiveOperation: () => Promise<void>;
   jumpToVoucher: (voucherId: string) => void;
 
   loadWorkspaces: () => Promise<void>;
@@ -113,7 +122,12 @@ interface WorkbenchState {
 
   splitVoucher: (voucherId: string, splitRowIds: string[]) => Promise<void>;
   mergeVouchers: (targetVoucherId: string, sourceVoucherIds: string[]) => Promise<void>;
+  updateVoucherInline: (input: VoucherInlineEditInputDto) => Promise<void>;
+  bulkEditVouchers: (voucherIds: string[], operation: BulkEditOperationDto, label: string) => Promise<void>;
+  undoVouchers: () => Promise<void>;
+  redoVouchers: () => Promise<void>;
   resolveIssue: (issueId: string, newStatus: "Resolved" | "AcknowledgedWarning", note: string) => Promise<void>;
+  bulkAcknowledgeWarnings: (codeFilter?: string | null) => Promise<void>;
   importMastersCsv: (csvPath: string) => Promise<void>;
   analyzeMasters: () => Promise<void>;
   approveMasterMapping: (
@@ -150,6 +164,10 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
   busy: false,
   error: null,
   notice: null,
+  progress: null,
+  activeOperationId: null,
+  canUndo: false,
+  canRedo: false,
 
   workspaces: [],
   activeWorkspaceId: null,
@@ -186,6 +204,17 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
   clearMessages: () => set({ error: null, notice: null }),
   setError: (msg) => set({ error: msg }),
   setNotice: (msg) => set({ notice: msg }),
+  setProgress: (progress) => set({ progress }),
+  cancelActiveOperation: async () => {
+    const opId = get().activeOperationId ?? get().progress?.operation_id;
+    if (!opId) return;
+    try {
+      await api.operationCancel(opId);
+      set({ notice: "Cancellation requested…" });
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
   jumpToVoucher: (voucherId) =>
     set({ activeScreen: "vouchers", selectedVoucherId: voucherId, error: null }),
 
@@ -293,7 +322,7 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
       set({ error: "Select workspace, company, file, and worksheet first" });
       return;
     }
-    set({ busy: true, error: null });
+    set({ busy: true, error: null, activeOperationId: selectedWorksheetId });
     try {
       const res = await api.importIngestWorksheet({
         workspaceId: activeWorkspaceId,
@@ -307,10 +336,14 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
         ingestionResult: res,
         sourceRows,
         busy: false,
+        progress: null,
+        activeOperationId: null,
+        canUndo: false,
+        canRedo: false,
         notice: `Ingested ${res.data_rows} data rows (${res.blank_rows} blank, ${res.malformed_rows} malformed)`,
       });
     } catch (e) {
-      set({ busy: false, error: String(e) });
+      set({ busy: false, progress: null, activeOperationId: null, error: String(e) });
     }
   },
 
@@ -380,7 +413,7 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
     try {
       const vouchers = await api.groupingSplitVoucher(jobId, voucherId, splitRowIds);
       const issues = await api.validationListIssues(jobId);
-      set({ vouchers, issues, busy: false, notice: "Split voucher group" });
+      set({ vouchers, issues, canUndo: true, canRedo: false, busy: false, notice: "Split voucher group" });
     } catch (e) {
       set({ busy: false, error: String(e) });
     }
@@ -393,7 +426,87 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
     try {
       const vouchers = await api.groupingMergeVouchers(jobId, targetVoucherId, sourceVoucherIds);
       const issues = await api.validationListIssues(jobId);
-      set({ vouchers, issues, busy: false, notice: "Merged voucher groups" });
+      set({ vouchers, issues, canUndo: true, canRedo: false, busy: false, notice: "Merged voucher groups" });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  updateVoucherInline: async (input) => {
+    const wsId = get().activeWorkspaceId;
+    const jobId = get().ingestionResult?.import_job_id;
+    if (!wsId || !jobId) return;
+    set({ busy: true, error: null });
+    try {
+      const res = await api.voucherUpdateInline(wsId, jobId, input);
+      set({
+        vouchers: res.vouchers,
+        issues: res.issues,
+        canUndo: res.can_undo,
+        canRedo: res.can_redo,
+        busy: false,
+        notice: `Saved inline edits (${res.issues.filter((i) => i.severity === "Error" && i.resolution_status === "Open").length} open error(s))`,
+      });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  bulkEditVouchers: async (voucherIds, operation, label) => {
+    const wsId = get().activeWorkspaceId;
+    const jobId = get().ingestionResult?.import_job_id;
+    if (!wsId || !jobId) return;
+    set({ busy: true, error: null });
+    try {
+      const res = await api.voucherBulkEdit(wsId, jobId, voucherIds, operation);
+      set({
+        vouchers: res.vouchers,
+        issues: res.issues,
+        canUndo: res.can_undo,
+        canRedo: res.can_redo,
+        busy: false,
+        notice: `${label}: updated ${res.modified_count} voucher(s)`,
+      });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  undoVouchers: async () => {
+    const wsId = get().activeWorkspaceId;
+    const jobId = get().ingestionResult?.import_job_id;
+    if (!wsId || !jobId) return;
+    set({ busy: true, error: null });
+    try {
+      const res = await api.voucherUndo(wsId, jobId);
+      set({
+        vouchers: res.vouchers,
+        issues: res.issues,
+        canUndo: res.can_undo,
+        canRedo: res.can_redo,
+        busy: false,
+        notice: "Undid last voucher change",
+      });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  redoVouchers: async () => {
+    const wsId = get().activeWorkspaceId;
+    const jobId = get().ingestionResult?.import_job_id;
+    if (!wsId || !jobId) return;
+    set({ busy: true, error: null });
+    try {
+      const res = await api.voucherRedo(wsId, jobId);
+      set({
+        vouchers: res.vouchers,
+        issues: res.issues,
+        canUndo: res.can_undo,
+        canRedo: res.can_redo,
+        busy: false,
+        notice: "Redid voucher change",
+      });
     } catch (e) {
       set({ busy: false, error: String(e) });
     }
@@ -408,6 +521,25 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
       await api.validationResolveIssue({ workspaceId: wsId, importJobId: jobId, issueId, newStatus, note });
       const issues = await api.validationListIssues(jobId);
       set({ issues, busy: false, notice: `Issue marked ${newStatus}` });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  bulkAcknowledgeWarnings: async (codeFilter = null) => {
+    const wsId = get().activeWorkspaceId;
+    const jobId = get().ingestionResult?.import_job_id;
+    if (!wsId || !jobId) return;
+    set({ busy: true, error: null });
+    try {
+      const count = await api.validationBulkAcknowledgeWarnings({
+        workspaceId: wsId,
+        importJobId: jobId,
+        codeFilter: codeFilter ?? null,
+        note: "Bulk acknowledged by operator",
+      });
+      const issues = await api.validationListIssues(jobId);
+      set({ issues, busy: false, notice: `Acknowledged ${count} open warning(s)` });
     } catch (e) {
       set({ busy: false, error: String(e) });
     }
@@ -578,7 +710,7 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
   startPosting: async (batchId, connectionId, chunkSize) => {
     const wsId = get().activeWorkspaceId;
     if (!wsId) return;
-    set({ busy: true, error: null });
+    set({ busy: true, error: null, activeOperationId: batchId });
     try {
       const res = await api.postingStart({ workspaceId: wsId, batchId, connectionId, chunkSize });
       const [batches, reconciliations] = await Promise.all([
@@ -590,10 +722,12 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
         postingChunks: res.chunks,
         reconciliations,
         busy: false,
+        progress: null,
+        activeOperationId: null,
         notice: `Posting finished with batch state: ${res.batch_state}`,
       });
     } catch (e) {
-      set({ busy: false, error: String(e) });
+      set({ busy: false, progress: null, activeOperationId: null, error: String(e) });
     }
   },
 

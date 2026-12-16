@@ -13,7 +13,13 @@ pub fn run_structural_and_balance_rules(v: &CanonicalVoucher, issues: &mut Vec<V
     let cell_ref = v.provenance.cell_refs.first().cloned();
 
     if v.voucher_number.trim().is_empty()
-        && matches!(v.voucher_type, VoucherType::Sales | VoucherType::Purchase)
+        && matches!(
+            v.voucher_type,
+            VoucherType::Sales
+                | VoucherType::Purchase
+                | VoucherType::DebitNote
+                | VoucherType::CreditNote
+        )
     {
         issues.push(ValidationIssue::new(
             "VAL_STRUCT_VCH_NUM_MISSING",
@@ -297,7 +303,11 @@ pub fn run_voucher_specific_rules(
                 }
             }
         }
-        VoucherType::Sales | VoucherType::Purchase | VoucherType::Journal => {}
+        VoucherType::Sales
+        | VoucherType::Purchase
+        | VoucherType::Journal
+        | VoucherType::DebitNote
+        | VoucherType::CreditNote => {}
     }
 }
 
@@ -338,6 +348,113 @@ pub fn run_gst_and_inventory_rules(v: &CanonicalVoucher, issues: &mut Vec<Valida
                 cell_ref.clone(),
                 format!("tax_details[{idx}]"),
                 None,
+            ));
+        }
+
+        if let Some(gstin) = tax
+            .party_gstin
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            if let Err(reason) = accounting::validate_gstin(gstin) {
+                issues.push(ValidationIssue::new(
+                    "VAL_GST_INVALID_GSTIN",
+                    Severity::Error,
+                    reason,
+                    "rule.gst.gstin_format",
+                    RULE_VER,
+                    Some(v.id),
+                    row_id,
+                    cell_ref.clone(),
+                    format!("tax_details[{idx}].party_gstin"),
+                    Some("Verify the 15-character party GSTIN before approval".to_owned()),
+                ));
+            } else if let Some(pos) = tax
+                .place_of_supply
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                let code_prefix = &gstin[0..2];
+                let pos_lower = pos.to_ascii_lowercase();
+                let matches_code = pos_lower.starts_with(code_prefix);
+                let matches_state = accounting::gst_state_name(code_prefix)
+                    .map(|name| {
+                        let nl = name.to_ascii_lowercase();
+                        pos_lower.contains(&nl) || nl.contains(&pos_lower)
+                    })
+                    .unwrap_or(false);
+                if !matches_code && !matches_state {
+                    issues.push(ValidationIssue::new(
+                        "VAL_GST_POS_STATE_MISMATCH",
+                        Severity::Warning,
+                        format!(
+                            "Place of Supply '{pos}' differs from GSTIN state prefix '{code_prefix}' ({})",
+                            accounting::gst_state_name(code_prefix).unwrap_or("Unknown")
+                        ),
+                        "rule.gst.place_of_supply",
+                        RULE_VER,
+                        Some(v.id),
+                        row_id,
+                        cell_ref.clone(),
+                        format!("tax_details[{idx}].place_of_supply"),
+                        Some("Confirm whether supply is inter-state or correct Place of Supply".to_owned()),
+                    ));
+                }
+            }
+        }
+
+        if let Some(hsn) = tax
+            .hsn_sac
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            let valid_hsn =
+                matches!(hsn.len(), 4 | 6 | 8) && hsn.bytes().all(|b| b.is_ascii_digit());
+            if !valid_hsn {
+                issues.push(ValidationIssue::new(
+                    "VAL_GST_INVALID_HSN",
+                    Severity::Warning,
+                    format!("HSN/SAC '{hsn}' should be 4, 6, or 8 numeric digits"),
+                    "rule.gst.hsn_sac",
+                    RULE_VER,
+                    Some(v.id),
+                    row_id,
+                    cell_ref.clone(),
+                    format!("tax_details[{idx}].hsn_sac"),
+                    Some("Verify HSN/SAC code length against GST tariff table".to_owned()),
+                ));
+            }
+        }
+    }
+
+    if matches!(
+        v.voucher_type,
+        VoucherType::DebitNote | VoucherType::CreditNote
+    ) {
+        let has_orig_inv = v.tax_details.iter().any(|t| {
+            t.original_invoice_number
+                .as_deref()
+                .map(|s| !s.trim().is_empty())
+                .unwrap_or(false)
+        }) || !v.reference.trim().is_empty();
+        if !has_orig_inv {
+            issues.push(ValidationIssue::new(
+                "VAL_GST_NOTE_ORIG_INV_MISSING",
+                Severity::Warning,
+                format!(
+                    "{} is missing original invoice number or reference",
+                    v.voucher_type.as_str()
+                ),
+                "rule.gst.note_original_invoice",
+                RULE_VER,
+                Some(v.id),
+                row_id,
+                cell_ref.clone(),
+                "tax_details[0].original_invoice_number",
+                Some("Add OriginalInvoiceNumber or Reference for GST Note reporting".to_owned()),
             ));
         }
     }

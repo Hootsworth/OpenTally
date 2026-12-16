@@ -227,6 +227,16 @@ accounting feature coverage.
 -   No placeholder features are represented as complete.
 -   Release notes and known issues are published.
 
+## Versioned Release Plan (`v0.3.0` → `v1.0.0`)
+
+| Release | Status | Theme & Delivered / Planned Capabilities |
+| :--- | :--- | :--- |
+| `v0.1.0` | `done` | M0–M7 local-first foundation: 18-crate Rust core, SQLite WAL persistence, mock-verified Tally adapters, CI, and Tauri 2 + React desktop UI |
+| `v0.3.0` | `done` | **Operator Workbench, Official Installers & GST Core:** inline & bulk voucher edits with audited Undo/Redo, auto round-off (`≤ ₹1.00`), keyboard shortcuts (`/` / `j` / `k` / `Cmd+Z`), streaming progress & cancellation, GSTIN/HSN/POS/RCM/`Debit Note`/`Credit Note` support, `<LINEERROR>` translator, tagged GitHub Releases with `SHA256SUMS.txt` |
+| `v0.6.0` | `planned` | **Inventory, Bank Statements & Platform Presets:** item invoices (UOM/Godown/Batch), bill-wise allocations, cost centres, Indian bank statement presets with deterministic narration rules, marketplace/billing templates |
+| `v0.9.0` | `planned` | **Reconciliation, Multi-Company, CLI & Release Candidate:** two-way diff engine, cross-batch duplicate forensics, GSTR-1/2B prep & CA audit packs, multi-company workspaces, `opentally-cli`, encrypted backups, Playwright E2E, code signing |
+| `v1.0.0` | `planned` | **General Availability (GA):** live Tally.ERP 9 / TallyPrime compatibility pass, TallyPrime 7.x JSON GA graduation, frozen `v1` SQLite/template contracts, guided onboarding |
+
 ## Version 1.0 scope
 
 ### Required

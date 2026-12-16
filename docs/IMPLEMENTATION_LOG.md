@@ -32,5 +32,18 @@ This log records completed milestones, key engineering decisions, verification e
   - Playwright E2E spec (`tests/end-to-end/workbench.spec.ts`) is authored; live Chromium Playwright execution was not run in this environment (Vitest + Testing Library exercised all 13 tabs).
   - `cargo-deny` binary was not installed locally (`deny.toml` and CI job configured).
 - **Next Tasks:**
-  - Run live Tally integration tests (steps 16–19 of `docs/DOD.md` §12) against controlled TallyPrime 7.x and Tally.ERP 9 6.x Windows instances and update `docs/COMPATIBILITY.md`.
-  - Run `cargo deny check` and Playwright E2E in CI.
+  - Validate live Tally integration tests against controlled TallyPrime 7.x and Tally.ERP 9 6.x instances when Tally access is available.
+
+---
+
+## Entry 3 — Release `v0.3.0`: Operator Workbench, Official Installers & GST Core (2026-12-16)
+
+- **GST & Statutory Accounting (`accounting`, `mapping`, `normalization`, `grouping`, `validation`, `tally-xml`):**
+  - Added Indian GSTIN Mod-36 checksum & state-code validation (`gst_state_name`, `validate_gstin`), `RoundOffConfig` + `apply_voucher_round_off`, and `DebitNote` / `CreditNote` variants on `VoucherType`.
+  - Extended `TaxDetail`, `TargetField`, normalization, grouping extraction, validation rules (GSTIN checksum, HSN/SAC 4/6/8-digit check, Place of Supply vs. GSTIN state warning, Debit/Credit Note original invoice check), and Tally XML serialization (`PARTYGSTIN`, `PLACEOFSUPPLY`, `ISREVERSECHARGEAPPLICABLE`, `ORIGINALINVOICENUMBER`, `ORIGINALINVOICEDATE`, `HSNCODE`).
+  - Added `adapters/tally-xml/src/error_translator.rs` to translate raw Tally `<LINEERROR>` messages into actionable categories and suggested fixes.
+- **Operator Workbench & Progress Cancellation (`apps/desktop/`):**
+  - Added backend-managed lossless Undo/Redo stacks, inline voucher editing (`voucher_update_inline`), bulk edits & auto round-off (`voucher_bulk_edit`), bulk warning acknowledgement (`validation_bulk_acknowledge_warnings`), Tauri `opentally://progress` streaming events, and active operation cancellation (`operation_cancel`).
+  - Added React UI controls in Voucher Explorer (checkbox selection, bulk toolbar, inline inspector editor, GST badges), Validation Centre (`Acknowledge All Open Warnings`, `Auto Round-Off Unbalanced`), AppShell progress bar with `Cancel`, and keyboard shortcuts (`/` search focus, `j`/`k` row navigation, `Cmd/Ctrl+Z` / `Cmd/Ctrl+Shift+Z` undo/redo).
+- **Release & Site (`site/`, `.github/workflows/release.yml`, `fixtures/`):**
+  - Bumped workspace & desktop package version to `0.3.0`, added `SHA256SUMS.txt` publishing to `release.yml`, and added synthetic GST sample CSV `fixtures/spreadsheets/sample_gst_invoices.csv`.

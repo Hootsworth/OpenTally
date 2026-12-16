@@ -1,0 +1,16 @@
+VoucherType,VoucherDate,VoucherNumber,Reference,PartyLedger,LedgerName,DebitAmount,CreditAmount,PartyGstin,PlaceOfSupply,ReverseCharge,HsnSac,TaxableAmount,CgstAmount,SgstAmount,IgstAmount,CessAmount,OriginalInvoiceNumber,OriginalInvoiceDate,Narration
+Sales,10/04/2026,GST-2026-001,,Acme Distributors Pvt Ltd,Acme Distributors Pvt Ltd,11800.00,,27AAPFU0939F1ZV,Maharashtra,No,8471,10000.00,900.00,900.00,0.00,0.00,,,Intra-state taxable sale 18% GST
+Sales,10/04/2026,GST-2026-001,,Acme Distributors Pvt Ltd,Sales GST 18%,,10000.00,27AAPFU0939F1ZV,Maharashtra,No,8471,10000.00,900.00,900.00,0.00,0.00,,,Intra-state taxable sale 18% GST
+Sales,10/04/2026,GST-2026-001,,Acme Distributors Pvt Ltd,Output CGST 9%,,900.00,,,,,,,,,,,,
+Sales,10/04/2026,GST-2026-001,,Acme Distributors Pvt Ltd,Output SGST 9%,,900.00,,,,,,,,,,,,
+Sales,11/04/2026,GST-2026-002,,Deccan Systems LLP,Deccan Systems LLP,5900.00,,29ABCDE1234F1ZW,Karnataka,No,998314,5000.00,0.00,0.00,900.00,0.00,,,Inter-state IT services 18% IGST
+Sales,11/04/2026,GST-2026-002,,Deccan Systems LLP,Service Revenue,,5000.00,29ABCDE1234F1ZW,Karnataka,No,998314,5000.00,0.00,0.00,900.00,0.00,,,Inter-state IT services 18% IGST
+Sales,11/04/2026,GST-2026-002,,Deccan Systems LLP,Output IGST 18%,,900.00,,,,,,,,,,,,
+Credit Note,15/04/2026,CN-2026-001,GST-2026-001,Acme Distributors Pvt Ltd,Sales Return,1000.00,,27AAPFU0939F1ZV,Maharashtra,No,8471,1000.00,90.00,90.00,0.00,0.00,GST-2026-001,10/04/2026,Partial goods return
+Credit Note,15/04/2026,CN-2026-001,GST-2026-001,Acme Distributors Pvt Ltd,Output CGST 9%,90.00,,,,,,,,,,,,,,
+Credit Note,15/04/2026,CN-2026-001,GST-2026-001,Acme Distributors Pvt Ltd,Output SGST 9%,90.00,,,,,,,,,,,,,,
+Credit Note,15/04/2026,CN-2026-001,GST-2026-001,Acme Distributors Pvt Ltd,Acme Distributors Pvt Ltd,,1180.00,,,,,,,,,,,,
+Sales,16/04/2026,GST-2026-003,,Acme Distributors Pvt Ltd,Acme Distributors Pvt Ltd,1180.00,,27AAPFU0939F1ZV,Maharashtra,No,8471,999.60,90.00,90.00,0.00,0.00,,,Invoice requiring 0.40 Auto Round-Off
+Sales,16/04/2026,GST-2026-003,,Acme Distributors Pvt Ltd,Sales GST 18%,,999.60,,,,,,,,,,,,
+Sales,16/04/2026,GST-2026-003,,Acme Distributors Pvt Ltd,Output CGST 9%,,90.00,,,,,,,,,,,,
+Sales,16/04/2026,GST-2026-003,,Acme Distributors Pvt Ltd,Output SGST 9%,,90.00,,,,,,,,,,,,

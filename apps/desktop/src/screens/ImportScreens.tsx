@@ -26,6 +26,13 @@ const TARGET_FIELDS = [
   "CgstAmount",
   "SgstAmount",
   "IgstAmount",
+  "CessAmount",
+  "HsnSac",
+  "PartyGstin",
+  "PlaceOfSupply",
+  "ReverseCharge",
+  "OriginalInvoiceNumber",
+  "OriginalInvoiceDate",
 ];
 
 export const ImportStudioScreen: React.FC = () => {
@@ -360,6 +367,8 @@ export const MappingScreen: React.FC = () => {
             <option value="Receipt">Receipt</option>
             <option value="Journal">Journal</option>
             <option value="Contra">Contra</option>
+            <option value="Debit Note">Debit Note</option>
+            <option value="Credit Note">Credit Note</option>
           </select>
         </label>
         <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, fontWeight: 600 }}>

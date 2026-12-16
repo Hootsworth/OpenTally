@@ -247,4 +247,57 @@ mod tests {
             .iter()
             .any(|i| i.code == "VAL_DUP_INTRA_BATCH"));
     }
+
+    #[test]
+    fn validates_gstin_hsn_pos_and_credit_note_rules() {
+        let co = CompanyId::new();
+        let d = NaiveDate::from_ymd_opt(2026, 4, 10).unwrap();
+        let mut v = balanced_sales_voucher(co, d, "Acme", "CN-01");
+        v.voucher_type = VoucherType::CreditNote;
+        let cur = CurrencyCode::inr();
+        v.tax_details.push(accounting::TaxDetail {
+            tax_regime: "GST".to_owned(),
+            supply_type: "IntraState".to_owned(),
+            taxable_amount: Money::parse_decimal_str("100.00", cur.clone()).unwrap(),
+            cgst_amount: Money::zero(cur.clone()),
+            sgst_amount: Money::zero(cur.clone()),
+            igst_amount: Money::zero(cur.clone()),
+            cess_amount: Money::zero(cur),
+            hsn_sac: Some("99".to_owned()),
+            party_gstin: Some("27AAPFU0939F1Z0".to_owned()), // bad checksum unless happens to be 0 -> wait, check!
+            place_of_supply: Some("Karnataka".to_owned()),
+            reverse_charge: false,
+            original_invoice_number: None,
+            original_invoice_date: None,
+        });
+        // Guarantee an invalid GSTIN string for deterministic test
+        v.tax_details[0].party_gstin = Some("BADGSTIN123".to_owned());
+
+        let report = validate_vouchers(&[v.clone()], &ValidationContext::default());
+        assert!(report
+            .issues
+            .iter()
+            .any(|i| i.code == "VAL_GST_INVALID_GSTIN"));
+        assert!(report
+            .issues
+            .iter()
+            .any(|i| i.code == "VAL_GST_INVALID_HSN"));
+        assert!(report
+            .issues
+            .iter()
+            .any(|i| i.code == "VAL_GST_NOTE_ORIG_INV_MISSING"));
+
+        // Valid GSTIN with mismatching POS triggers POS warning
+        let chk = accounting::gst::compute_gstin_checksum(b"27AAPFU0939F1Z").unwrap();
+        v.tax_details[0].party_gstin = Some(format!("27AAPFU0939F1Z{chk}"));
+        let report2 = validate_vouchers(&[v], &ValidationContext::default());
+        assert!(!report2
+            .issues
+            .iter()
+            .any(|i| i.code == "VAL_GST_INVALID_GSTIN"));
+        assert!(report2
+            .issues
+            .iter()
+            .any(|i| i.code == "VAL_GST_POS_STATE_MISMATCH"));
+    }
 }

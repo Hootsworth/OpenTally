@@ -151,7 +151,10 @@ pub fn check_voucher_invariants(voucher: &CanonicalVoucher) -> Vec<AccountingInv
 
     // Voucher-type structural requirements
     match voucher.voucher_type {
-        VoucherType::Sales | VoucherType::Purchase => {
+        VoucherType::Sales
+        | VoucherType::Purchase
+        | VoucherType::DebitNote
+        | VoucherType::CreditNote => {
             if voucher
                 .party_ledger
                 .as_ref()

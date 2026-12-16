@@ -105,3 +105,87 @@ fn parses_importresult_legacy_response_utf16_truncated_and_blocks_xxe() {
     let err = parse_import_response_xml(xxe, Some(200)).unwrap_err();
     assert_eq!(err.code(), "ERR_XML_XXE_FORBIDDEN");
 }
+
+#[test]
+fn serializes_gst_credit_note_fields_and_translates_line_errors() {
+    let cur = CurrencyCode::inr();
+    let v = CanonicalVoucher {
+        id: VoucherId::new(),
+        company_id: CompanyId::new(),
+        voucher_type: VoucherType::CreditNote,
+        voucher_number: "CN-007".to_owned(),
+        reference: "INV-001".to_owned(),
+        voucher_date: NaiveDate::from_ymd_opt(2026, 5, 1).unwrap(),
+        party_ledger: Some(LedgerReference::unresolved("Acme Retail")),
+        narration: "Sales return".to_owned(),
+        currency: cur.clone(),
+        entries: vec![
+            VoucherEntry {
+                id: VoucherEntryId::new(),
+                ledger: LedgerReference::unresolved("Sales Return"),
+                direction: EntryDirection::Debit,
+                amount: Money::parse_decimal_str("1180.00", cur.clone()).unwrap(),
+                is_party_line: false,
+                bill_allocations: vec![],
+                cost_centre_allocations: vec![],
+                source_row_ids: vec![],
+            },
+            VoucherEntry {
+                id: VoucherEntryId::new(),
+                ledger: LedgerReference::unresolved("Acme Retail"),
+                direction: EntryDirection::Credit,
+                amount: Money::parse_decimal_str("1180.00", cur.clone()).unwrap(),
+                is_party_line: true,
+                bill_allocations: vec![],
+                cost_centre_allocations: vec![],
+                source_row_ids: vec![],
+            },
+        ],
+        tax_details: vec![accounting::TaxDetail {
+            tax_regime: "GST".to_owned(),
+            supply_type: "IntraState".to_owned(),
+            taxable_amount: Money::parse_decimal_str("1000.00", cur.clone()).unwrap(),
+            cgst_amount: Money::parse_decimal_str("90.00", cur.clone()).unwrap(),
+            sgst_amount: Money::parse_decimal_str("90.00", cur.clone()).unwrap(),
+            igst_amount: Money::zero(cur.clone()),
+            cess_amount: Money::zero(cur),
+            hsn_sac: Some("84713010".to_owned()),
+            party_gstin: Some("27AAPFU0939F1Z5".to_owned()),
+            place_of_supply: Some("Maharashtra".to_owned()),
+            reverse_charge: true,
+            original_invoice_number: Some("INV-001".to_owned()),
+            original_invoice_date: Some(NaiveDate::from_ymd_opt(2026, 4, 20).unwrap()),
+        }],
+        inventory_lines: vec![],
+        provenance: VoucherProvenance {
+            import_job_id: ImportJobId::new(),
+            worksheet_name: "Sheet1".to_owned(),
+            source_row_ids: vec![],
+            row_numbers: vec![2],
+            cell_refs: vec![],
+        },
+        grouping_key: "CN-007".to_owned(),
+        grouping_explanation: "Exact".to_owned(),
+        validation_state: Default::default(),
+        posting_state: Default::default(),
+    };
+
+    let xml = serialize_vouchers_xml("Acme Traders", &[v]).unwrap();
+    validate_well_formed_xml(&xml).unwrap();
+    assert!(xml.contains("<VOUCHERTYPENAME>Credit Note</VOUCHERTYPENAME>"));
+    assert!(xml.contains("<PARTYGSTIN>27AAPFU0939F1Z5</PARTYGSTIN>"));
+    assert!(xml.contains("<PLACEOFSUPPLY>Maharashtra</PLACEOFSUPPLY>"));
+    assert!(xml.contains("<ISREVERSECHARGEAPPLICABLE>Yes</ISREVERSECHARGEAPPLICABLE>"));
+    assert!(xml.contains("<ORIGINALINVOICENUMBER>INV-001</ORIGINALINVOICENUMBER>"));
+    assert!(xml.contains("<ORIGINALINVOICEDATE>20260420</ORIGINALINVOICEDATE>"));
+    assert!(xml.contains("<HSNCODE>84713010</HSNCODE>"));
+
+    let translated = tally_xml::translate_line_errors(&[
+        "Ledger 'XYZ Traders' does not exist!".to_owned(),
+        "Date '01-04-2024' is out of Financial Year Period".to_owned(),
+        "Voucher Totals do not match! Debit != Credit".to_owned(),
+    ]);
+    assert_eq!(translated[0].category, "MissingMaster");
+    assert_eq!(translated[1].category, "DateOutOfPeriod");
+    assert_eq!(translated[2].category, "UnbalancedVoucher");
+}
