@@ -59,4 +59,25 @@ describe("openTally Desktop Shell", () => {
     fireEvent.keyDown(window, { key: "/" });
     expect(document.activeElement?.id).toBe("global-search-input");
   });
+
+  it("renders v0.9.0 multi-company overview, two-way DayBook diff, duplicate forensics, and encrypted backups", () => {
+    render(<App />);
+    const nav = screen.getByRole("navigation", { name: /Workbench screens/i });
+
+    // Dashboard Multi-Company Overview
+    fireEvent.click(within(nav).getByRole("button", { name: /^Dashboard$/i }));
+    expect(screen.getByText(/Multi-Company Overview/i)).toBeTruthy();
+
+    // Reconciliation Two-Way Diff & Cross-Batch Duplicate Forensics
+    fireEvent.click(within(nav).getByRole("button", { name: /^Reconciliation$/i }));
+    expect(screen.getByText(/Two-Way Tally DayBook Diff & Cross-Batch Duplicate Forensics/i)).toBeTruthy();
+    expect(screen.getByLabelText(/Tally DayBook XML path/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Run Two-Way DayBook Diff/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Scan Cross-Batch Duplicates/i })).toBeTruthy();
+
+    // Settings AES-256-GCM Encrypted Backup fields
+    fireEvent.click(within(nav).getByRole("button", { name: /Settings & Backup/i }));
+    expect(screen.getByLabelText(/Create backup passphrase/i)).toBeTruthy();
+    expect(screen.getByLabelText(/Verify backup passphrase/i)).toBeTruthy();
+  });
 });

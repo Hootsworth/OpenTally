@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { save } from "@tauri-apps/plugin-dialog";
-import { Check, Download, RefreshCw, Send, ShieldAlert } from "lucide-react";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { Archive, Check, Download, FileCheck2, RefreshCw, Send, ShieldAlert, ShieldCheck } from "lucide-react";
 import { api, isTauriRuntime } from "../api/tauri";
 import { useWorkbench } from "../store/workbench";
 
@@ -11,7 +11,13 @@ export const BatchManagerScreen: React.FC = () => {
     selectBatch,
     approveBatch,
     exportBatch,
+    exportAuditPack,
+    generateGstr1Report,
+    reconcileGstr2b,
     lastExport,
+    lastAuditPack,
+    gstr1Report,
+    gstr2bReport,
     setScreen,
     busy,
   } = useWorkbench();
@@ -23,6 +29,8 @@ export const BatchManagerScreen: React.FC = () => {
   const [exportPath, setExportPath] = useState("");
   const [exportFormat, setExportFormat] = useState<"TallyXml" | "TallyJson" | "AuditCsv">("TallyXml");
   const [exportScope, setExportScope] = useState<"FullBatch" | "VouchersOnly" | "MastersOnly">("FullBatch");
+  const [auditZipPath, setAuditZipPath] = useState("");
+  const [gstr2bCsvPath, setGstr2bCsvPath] = useState("");
 
   const handleBrowseSave = async () => {
     if (isTauriRuntime()) {
@@ -205,6 +213,95 @@ export const BatchManagerScreen: React.FC = () => {
                 </div>
               )}
             </form>
+
+            <div className="card-surface" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>CA Audit Pack (.zip) &amp; GST Returns Prep</h2>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (auditZipPath.trim()) void exportAuditPack(activeBatch.id, auditZipPath.trim());
+                }}
+                style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
+              >
+                <input
+                  className="field-input"
+                  style={{ flex: 1, minWidth: 220 }}
+                  value={auditZipPath}
+                  onChange={(e) => setAuditZipPath(e.target.value)}
+                  placeholder="/path/to/ca_audit_pack.zip"
+                  aria-label="CA Audit Pack destination path"
+                />
+                {isTauriRuntime() && (
+                  <button
+                    type="button"
+                    className="btn-outline-sm"
+                    onClick={async () => {
+                      const picked = await save({ filters: [{ name: "ZIP", extensions: ["zip"] }] });
+                      if (typeof picked === "string") setAuditZipPath(picked);
+                    }}
+                  >
+                    Browse ZIP…
+                  </button>
+                )}
+                <button type="submit" className="btn-primary" disabled={busy || !auditZipPath.trim()}>
+                  <Archive size={14} /> Export CA Audit Pack
+                </button>
+              </form>
+              {lastAuditPack && (
+                <div className="card-soft mono" style={{ fontSize: 11 }}>
+                  Archive: {lastAuditPack.zip_path} ({lastAuditPack.zip_byte_size} bytes) · SHA-256: {lastAuditPack.zip_sha256}
+                </div>
+              )}
+
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", borderTop: "1px solid var(--color-hairline)", paddingTop: 10 }}>
+                <button
+                  type="button"
+                  className="btn-continue"
+                  disabled={busy}
+                  onClick={() => void generateGstr1Report(activeBatch.id)}
+                >
+                  <FileCheck2 size={14} /> Generate GSTR-1 Summary
+                </button>
+                <input
+                  className="field-input"
+                  style={{ flex: 1, minWidth: 200 }}
+                  value={gstr2bCsvPath}
+                  onChange={(e) => setGstr2bCsvPath(e.target.value)}
+                  placeholder="/path/to/gstr2b_portal.csv"
+                  aria-label="GSTR-2B CSV path"
+                />
+                {isTauriRuntime() && (
+                  <button
+                    type="button"
+                    className="btn-outline-sm"
+                    onClick={async () => {
+                      const picked = await open({ filters: [{ name: "CSV", extensions: ["csv"] }] });
+                      if (typeof picked === "string") setGstr2bCsvPath(picked);
+                    }}
+                  >
+                    Pick 2B CSV…
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-outline-sm"
+                  disabled={busy || !gstr2bCsvPath.trim()}
+                  onClick={() => void reconcileGstr2b(activeBatch.id, gstr2bCsvPath.trim())}
+                >
+                  Reconcile GSTR-2B
+                </button>
+              </div>
+              {gstr1Report && (
+                <div className="card-soft" style={{ fontSize: 12 }}>
+                  <strong>GSTR-1:</strong> B2B={gstr1Report.b2b.length} · B2C buckets={gstr1Report.b2c_summary.length} · CDNR={gstr1Report.cdnr.length} · HSN={gstr1Report.hsn_summary.length} · Taxable={gstr1Report.total_taxable} · Tax={gstr1Report.total_tax}
+                </div>
+              )}
+              {gstr2bReport && (
+                <div className="card-soft" style={{ fontSize: 12 }}>
+                  <strong>GSTR-2B Reconcile:</strong> Matched={gstr2bReport.matched_count} · Tax Mismatch={gstr2bReport.tax_mismatch_count} · Missing in Books={gstr2bReport.missing_in_books_count} · Missing in 2B={gstr2bReport.missing_in_2b_count}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -359,8 +456,12 @@ export const ReconciliationScreen: React.FC = () => {
     batches,
     activeBatchId,
     reconciliations,
+    twoWayDiff,
+    duplicateForensics,
     recordManualReconciliation,
     createReversalBatch,
+    runTwoWayDiff,
+    runDuplicateForensics,
     busy,
   } = useWorkbench();
 
@@ -372,6 +473,7 @@ export const ReconciliationScreen: React.FC = () => {
   const [rejectedCount, setRejectedCount] = useState(0);
   const [note, setNote] = useState("");
   const [revDate, setRevDate] = useState("2026-03-31");
+  const [daybookXmlPath, setDaybookXmlPath] = useState("");
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
@@ -477,6 +579,119 @@ export const ReconciliationScreen: React.FC = () => {
           </form>
         </div>
       )}
+
+      <div className="card-surface" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Two-Way Tally DayBook Diff &amp; Cross-Batch Duplicate Forensics</h2>
+            <p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--color-ink-muted)" }}>
+              Compare local vouchers against a Tally DayBook XML export or scan prior batches for duplicate vouchers.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-outline-sm"
+            disabled={busy || !activeBatch}
+            onClick={() => activeBatch && void runDuplicateForensics(activeBatch.id)}
+          >
+            Scan Cross-Batch Duplicates
+          </button>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (activeBatch && daybookXmlPath.trim()) {
+              void runTwoWayDiff(activeBatch.id, daybookXmlPath.trim());
+            }
+          }}
+          style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
+        >
+          <input
+            className="field-input"
+            style={{ flex: 1, minWidth: 240 }}
+            value={daybookXmlPath}
+            onChange={(e) => setDaybookXmlPath(e.target.value)}
+            placeholder="/path/to/tally_daybook_export.xml"
+            aria-label="Tally DayBook XML path"
+          />
+          {isTauriRuntime() && (
+            <button
+              type="button"
+              className="btn-outline-sm"
+              onClick={async () => {
+                const picked = await open({ filters: [{ name: "XML", extensions: ["xml"] }] });
+                if (typeof picked === "string") setDaybookXmlPath(picked);
+              }}
+            >
+              Browse XML…
+            </button>
+          )}
+          <button type="submit" className="btn-primary" disabled={busy || !activeBatch || !daybookXmlPath.trim()}>
+            Run Two-Way DayBook Diff
+          </button>
+        </form>
+
+        {twoWayDiff && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="card-soft" style={{ fontSize: 12 }}>
+              <strong>Summary:</strong> Local={twoWayDiff.total_local} · Tally={twoWayDiff.total_remote} · Matched={twoWayDiff.matched_count} · Mismatch={twoWayDiff.mismatch_count} · Missing in Tally={twoWayDiff.missing_in_tally_count} · Extra in Tally={twoWayDiff.extra_in_tally_count}
+            </div>
+            <div className="data-table-wrap" style={{ maxHeight: 240 }}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Status</th>
+                    <th>Voucher</th>
+                    <th>Summary</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {twoWayDiff.items.slice(0, 100).map((it, idx) => (
+                    <tr key={`${it.voucher_number}-${idx}`}>
+                      <td><span className="badge badge-neutral">{it.status}</span></td>
+                      <td>{it.voucher_type} {it.voucher_number}</td>
+                      <td>{it.summary}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {duplicateForensics && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="card-soft" style={{ fontSize: 12 }}>
+              <strong>Duplicate Scan ({duplicateForensics.scanned_candidates} vs {duplicateForensics.scanned_historical} prior):</strong> Exact={duplicateForensics.exact_count} · Composite={duplicateForensics.composite_count} · Fuzzy={duplicateForensics.fuzzy_count}
+            </div>
+            {duplicateForensics.findings.length > 0 && (
+              <div className="data-table-wrap" style={{ maxHeight: 220 }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Kind</th>
+                      <th>Confidence</th>
+                      <th>Voucher</th>
+                      <th>Reason</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {duplicateForensics.findings.slice(0, 100).map((f, idx) => (
+                      <tr key={`${f.candidate_voucher_id}-${idx}`}>
+                        <td><span className="badge badge-warn">{f.match_kind}</span></td>
+                        <td className="tabular-nums">{(f.confidence_bps / 100).toFixed(0)}%</td>
+                        <td>{f.candidate_voucher_type} {f.candidate_voucher_number}</td>
+                        <td>{f.reason}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       <div className="data-table-wrap">
         <table className="data-table">
@@ -687,15 +902,23 @@ export const ConnectionManagerScreen: React.FC = () => {
 export const SettingsBackupScreen: React.FC = () => {
   const { auditEvents, loadAuditEvents, setError, setNotice } = useWorkbench();
   const [backupPath, setBackupPath] = useState("");
+  const [createPassphrase, setCreatePassphrase] = useState("");
   const [verifyPath, setVerifyPath] = useState("");
+  const [verifyPassphrase, setVerifyPassphrase] = useState("");
   const [manifestJson, setManifestJson] = useState("");
 
   const handleCreateBackup = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const m = await api.backupCreate(backupPath.trim());
-      setManifestJson(JSON.stringify(m, null, 2));
-      setNotice(`Backup created with SHA-256 ${m.sha256}`);
+      if (createPassphrase.trim()) {
+        const m = await api.backupCreateEncrypted(backupPath.trim(), createPassphrase);
+        setManifestJson(JSON.stringify(m, null, 2));
+        setNotice(`Encrypted AES-256-GCM backup created (SHA-256 ${m.ciphertext_sha256})`);
+      } else {
+        const m = await api.backupCreate(backupPath.trim());
+        setManifestJson(JSON.stringify(m, null, 2));
+        setNotice(`Backup created with SHA-256 ${m.sha256}`);
+      }
     } catch (err) {
       setError(String(err));
     }
@@ -704,8 +927,16 @@ export const SettingsBackupScreen: React.FC = () => {
   const handleVerifyBackup = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const ok = await api.backupVerify(verifyPath.trim());
-      setNotice(ok ? "Backup passed SQLite integrity & foreign-key verification" : "Verification failed");
+      const ok = verifyPassphrase.trim()
+        ? await api.backupVerifyEncrypted(verifyPath.trim(), verifyPassphrase)
+        : await api.backupVerify(verifyPath.trim());
+      setNotice(
+        ok
+          ? verifyPassphrase.trim()
+            ? "Encrypted backup decrypted and passed SQLite integrity & FK verification"
+            : "Backup passed SQLite integrity & foreign-key verification"
+          : "Verification failed"
+      );
     } catch (err) {
       setError(String(err));
     }
@@ -716,7 +947,7 @@ export const SettingsBackupScreen: React.FC = () => {
       <div>
         <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700 }}>Settings, Backup &amp; Audit Trail</h1>
         <p style={{ margin: "4px 0 0", color: "var(--color-ink-muted)" }}>
-          Online SHA-256 verified SQLite backups and immutable local audit history. Store backups on encrypted volumes.
+          Online SHA-256 verified SQLite backups (with optional AES-256-GCM encryption) and immutable local audit history.
         </p>
       </div>
 
@@ -727,11 +958,19 @@ export const SettingsBackupScreen: React.FC = () => {
             className="field-input"
             value={backupPath}
             onChange={(e) => setBackupPath(e.target.value)}
-            placeholder="/path/to/opentally-backup.sqlite"
+            placeholder="/path/to/opentally-backup.otbak"
             required
           />
+          <input
+            type="password"
+            className="field-input"
+            value={createPassphrase}
+            onChange={(e) => setCreatePassphrase(e.target.value)}
+            placeholder="Optional AES-256-GCM passphrase (min 8 chars)"
+            aria-label="Create backup passphrase"
+          />
           <button type="submit" className="btn-primary" disabled={!backupPath.trim()}>
-            Create Verified Backup
+            <ShieldCheck size={14} /> {createPassphrase.trim() ? "Create Encrypted Backup" : "Create Verified Backup"}
           </button>
           {manifestJson && (
             <pre className="card-soft mono" style={{ margin: 0, overflow: "auto" }}>{manifestJson}</pre>
@@ -744,8 +983,16 @@ export const SettingsBackupScreen: React.FC = () => {
             className="field-input"
             value={verifyPath}
             onChange={(e) => setVerifyPath(e.target.value)}
-            placeholder="/path/to/opentally-backup.sqlite"
+            placeholder="/path/to/opentally-backup.otbak"
             required
+          />
+          <input
+            type="password"
+            className="field-input"
+            value={verifyPassphrase}
+            onChange={(e) => setVerifyPassphrase(e.target.value)}
+            placeholder="Passphrase (if AES-256-GCM encrypted)"
+            aria-label="Verify backup passphrase"
           />
           <button type="submit" className="btn-continue" disabled={!verifyPath.trim()}>
             Run Integrity &amp; FK Check

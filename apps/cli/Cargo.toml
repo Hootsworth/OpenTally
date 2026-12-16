@@ -1,0 +1,34 @@
+[package]
+name = "opentally-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "opentally"
+path = "src/main.rs"
+
+[dependencies]
+accounting = { path = "../../crates/accounting" }
+chrono = { workspace = true }
+common = { path = "../../crates/common" }
+file-export = { path = "../../adapters/file-export" }
+grouping = { path = "../../crates/grouping" }
+ingestion = { path = "../../crates/ingestion" }
+mapping = { path = "../../crates/mapping" }
+master-data = { path = "../../crates/master-data" }
+normalization = { path = "../../crates/normalization" }
+opentally-core = { path = "../../crates/core" }
+persistence = { path = "../../crates/persistence" }
+reconciliation = { path = "../../crates/reconciliation" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tally-adapter = { path = "../../crates/tally-adapter" }
+tally-xml = { path = "../../adapters/tally-xml" }
+validation = { path = "../../crates/validation" }
+
+[dev-dependencies]
+tempfile = { workspace = true }

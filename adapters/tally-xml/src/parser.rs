@@ -1,10 +1,27 @@
+use chrono::NaiveDate;
 use common::{AppError, CompanyId, MasterId, Result};
 use master_data::{MasterEntity, MasterKind, MasterSource};
 use quick_xml::escape::unescape;
 use quick_xml::events::Event;
 use quick_xml::{Reader, XmlVersion};
+use rust_decimal::Decimal;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tally_adapter::{ImportResponseSummary, ResponseOutcomeKind};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TallyDayBookVoucher {
+    pub voucher_type: String,
+    pub voucher_number: String,
+    pub voucher_date: Option<NaiveDate>,
+    pub party_ledger_name: Option<String>,
+    pub guid: Option<String>,
+    pub narration: String,
+    #[serde(with = "rust_decimal::serde::str")]
+    pub total_debit: Decimal,
+    #[serde(with = "rust_decimal::serde::str")]
+    pub total_credit: Decimal,
+}
 
 /// Decodes UTF-8 or UTF-16LE/BE (BOM-aware) bytes returned by Tally XML HTTP server.
 pub fn decode_tally_bytes(raw: &[u8]) -> Result<String> {
@@ -395,4 +412,192 @@ pub fn parse_masters_xml(company_id: CompanyId, raw_bytes: &[u8]) -> Result<Vec<
     }
 
     Ok(out)
+}
+
+/// Parses `<VOUCHER>` records from a Tally DayBook / Register XML export for two-way reconciliation.
+/// Follows Tally XML convention: negative `<AMOUNT>` (or `<ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>`) is Debit;
+/// positive `<AMOUNT>` is Credit.
+pub fn parse_daybook_vouchers_xml(raw_bytes: &[u8]) -> Result<Vec<TallyDayBookVoucher>> {
+    let xml = decode_tally_bytes(raw_bytes)?;
+    check_xxe_safety(&xml)?;
+
+    let mut reader = Reader::from_str(&xml);
+    let mut stack: Vec<String> = Vec::new();
+    let mut current_voucher: Option<TallyDayBookVoucher> = None;
+    let mut in_ledger_entry = false;
+    let mut entry_deemed_positive = false;
+    let mut entry_amount: Option<Decimal> = None;
+    let mut text = String::new();
+    let mut out = Vec::new();
+
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(e)) => {
+                let tag = e.name().as_ref().to_ascii_uppercase();
+                stack.push(tag.clone());
+                text.clear();
+
+                if tag == "VOUCHER" && current_voucher.is_none() {
+                    let mut vch = TallyDayBookVoucher {
+                        voucher_type: String::new(),
+                        voucher_number: String::new(),
+                        voucher_date: None,
+                        party_ledger_name: None,
+                        guid: None,
+                        narration: String::new(),
+                        total_debit: Decimal::ZERO,
+                        total_credit: Decimal::ZERO,
+                    };
+                    for attr in e.attributes().flatten() {
+                        if attr.key.as_ref().eq_ignore_ascii_case("VCHTYPE") {
+                            if let Ok(v) = attr.normalized_value(XmlVersion::Implicit1_0) {
+                                let t = v.trim();
+                                if !t.is_empty() {
+                                    vch.voucher_type = t.to_owned();
+                                }
+                            }
+                        }
+                    }
+                    current_voucher = Some(vch);
+                } else if current_voucher.is_some()
+                    && (tag == "ALLLEDGERENTRIES.LIST" || tag == "LEDGERENTRIES.LIST")
+                {
+                    in_ledger_entry = true;
+                    entry_deemed_positive = false;
+                    entry_amount = None;
+                }
+            }
+            Ok(Event::Text(e)) => {
+                let raw = e.xml_content(XmlVersion::Implicit1_0);
+                if let Ok(t) = unescape(&raw) {
+                    text.push_str(&t);
+                } else {
+                    text.push_str(&raw);
+                }
+            }
+            Ok(Event::End(e)) => {
+                let tag = e.name().as_ref().to_ascii_uppercase();
+                let popped = stack.pop();
+                debug_assert_eq!(popped.as_deref(), Some(tag.as_str()));
+                let val = text.trim();
+
+                if let Some(vch) = current_voucher.as_mut() {
+                    if in_ledger_entry {
+                        match tag.as_str() {
+                            "ISDEEMEDPOSITIVE" => {
+                                entry_deemed_positive = val.eq_ignore_ascii_case("yes");
+                            }
+                            "AMOUNT" if !val.is_empty() => {
+                                let normalized = val.replace(',', "");
+                                if let Ok(amt) = normalized.parse::<Decimal>() {
+                                    entry_amount = Some(amt);
+                                }
+                            }
+                            "ALLLEDGERENTRIES.LIST" | "LEDGERENTRIES.LIST" => {
+                                if let Some(amt) = entry_amount.take() {
+                                    let is_debit = amt.is_sign_negative()
+                                        || (amt.is_sign_positive() && entry_deemed_positive);
+                                    let abs = amt.abs();
+                                    if is_debit {
+                                        vch.total_debit += abs;
+                                    } else {
+                                        vch.total_credit += abs;
+                                    }
+                                }
+                                in_ledger_entry = false;
+                            }
+                            _ => {}
+                        }
+                    } else {
+                        match tag.as_str() {
+                            "VOUCHERTYPENAME" if vch.voucher_type.is_empty() && !val.is_empty() => {
+                                vch.voucher_type = val.to_owned();
+                            }
+                            "VOUCHERNUMBER" if !val.is_empty() => {
+                                vch.voucher_number = val.to_owned();
+                            }
+                            "DATE" if !val.is_empty() => {
+                                vch.voucher_date = NaiveDate::parse_from_str(val, "%Y%m%d").ok();
+                            }
+                            "PARTYLEDGERNAME" if !val.is_empty() => {
+                                vch.party_ledger_name = Some(val.to_owned());
+                            }
+                            "GUID" if !val.is_empty() => {
+                                vch.guid = Some(val.to_owned());
+                            }
+                            "NARRATION" if !val.is_empty() => {
+                                vch.narration = val.to_owned();
+                            }
+                            "VOUCHER" => {
+                                if let Some(done) = current_voucher.take() {
+                                    out.push(done);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                text.clear();
+            }
+            Ok(Event::Eof) => break,
+            Err(e) => {
+                return Err(AppError::tally_adapter(
+                    "ERR_TALLY_DAYBOOK_XML",
+                    format!("Failed parsing Tally DayBook XML: {e}"),
+                ));
+            }
+            _ => {}
+        }
+    }
+
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_daybook_xml_utf8_and_utf16_and_rejects_xxe() {
+        let xml = r#"<ENVELOPE><BODY><DATA><TALLYMESSAGE>
+            <VOUCHER VCHTYPE="Sales">
+              <DATE>20260415</DATE>
+              <VOUCHERNUMBER>INV-2026-001</VOUCHERNUMBER>
+              <PARTYLEDGERNAME>Acme Corp</PARTYLEDGERNAME>
+              <GUID>guid-1</GUID>
+              <NARRATION>Laptops batch</NARRATION>
+              <ALLLEDGERENTRIES.LIST>
+                <LEDGERNAME>Acme Corp</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+                <AMOUNT>-11800.00</AMOUNT>
+              </ALLLEDGERENTRIES.LIST>
+              <ALLLEDGERENTRIES.LIST>
+                <LEDGERNAME>Sales</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+                <AMOUNT>11800.00</AMOUNT>
+              </ALLLEDGERENTRIES.LIST>
+            </VOUCHER>
+        </TALLYMESSAGE></DATA></BODY></ENVELOPE>"#;
+
+        let parsed = parse_daybook_vouchers_xml(xml.as_bytes()).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].voucher_type, "Sales");
+        assert_eq!(parsed[0].voucher_number, "INV-2026-001");
+        assert_eq!(parsed[0].voucher_date, NaiveDate::from_ymd_opt(2026, 4, 15));
+        assert_eq!(parsed[0].party_ledger_name.as_deref(), Some("Acme Corp"));
+        assert_eq!(parsed[0].total_debit.to_string(), "11800.00");
+        assert_eq!(parsed[0].total_credit.to_string(), "11800.00");
+
+        // UTF-16LE with BOM
+        let mut utf16 = vec![0xFFu8, 0xFE];
+        for u in xml.encode_utf16() {
+            utf16.extend_from_slice(&u.to_le_bytes());
+        }
+        let parsed16 = parse_daybook_vouchers_xml(&utf16).unwrap();
+        assert_eq!(parsed16, parsed);
+
+        // XXE rejection
+        let xxe = b"<!DOCTYPE foo [<!ENTITY xxe SYSTEM \"file:///etc/passwd\">]><ENVELOPE/>";
+        assert!(parse_daybook_vouchers_xml(xxe).is_err());
+    }
 }

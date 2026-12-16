@@ -57,6 +57,7 @@ export const AppShell: React.FC<{
     selectWorkspace,
     companies,
     activeCompanyId,
+    selectCompany,
     busy,
     error,
     notice,
@@ -142,7 +143,7 @@ export const AppShell: React.FC<{
             aria-label="Active company profile"
             className="select-dropdown"
             value={activeCompanyId ?? ""}
-            onChange={(e) => useWorkbench.setState({ activeCompanyId: e.target.value || null })}
+            onChange={(e) => void selectCompany(e.target.value || null)}
           >
             {companies.length === 0 ? (
               <option value="">No company configured</option>

@@ -60,6 +60,7 @@ pub fn run() {
             commands::workspace_create,
             commands::workspace_list_companies,
             commands::workspace_create_company,
+            commands::workspace_company_summaries,
             commands::source_file_inspect,
             commands::import_ingest_worksheet,
             commands::source_file_list_rows,
@@ -91,6 +92,9 @@ pub fn run() {
             commands::batch_list,
             commands::batch_approve,
             commands::batch_export,
+            commands::batch_export_audit_pack,
+            commands::gst_generate_gstr1_report,
+            commands::gst_reconcile_gstr2b_csv,
             commands::tally_connection_list,
             commands::tally_connection_save,
             commands::tally_connection_test,
@@ -101,9 +105,13 @@ pub fn run() {
             commands::reconciliation_list,
             commands::reconciliation_record_manual,
             commands::reconciliation_create_reversal,
+            commands::reconciliation_two_way_diff_xml,
+            commands::reconciliation_cross_batch_duplicates,
             commands::audit_list,
             commands::backup_create,
             commands::backup_verify,
+            commands::backup_create_encrypted,
+            commands::backup_verify_encrypted,
         ])
         .run(tauri::generate_context!())
         .expect("error while running openTally desktop application");

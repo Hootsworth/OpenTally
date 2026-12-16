@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "accounting"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "chrono",
  "common",
@@ -166,7 +166,7 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "batch"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "accounting",
  "common",
@@ -486,7 +486,7 @@ dependencies = [
 
 [[package]]
 name = "common"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "rust_decimal",
  "serde",
@@ -1032,18 +1032,23 @@ dependencies = [
 
 [[package]]
 name = "file-export"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "accounting",
+ "chrono",
  "common",
  "csv",
  "hex",
  "master-data",
+ "rust_decimal",
  "serde",
+ "serde_json",
  "sha2 0.10.9",
  "tally-adapter",
  "tally-json",
  "tally-xml",
+ "tempfile",
+ "zip",
 ]
 
 [[package]]
@@ -1422,7 +1427,7 @@ dependencies = [
 
 [[package]]
 name = "grouping"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "accounting",
  "chrono",
@@ -1823,7 +1828,7 @@ dependencies = [
 
 [[package]]
 name = "ingestion"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "calamine",
  "chrono",
@@ -2070,7 +2075,7 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
 name = "mapping"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "chrono",
  "common",
@@ -2094,7 +2099,7 @@ dependencies = [
 
 [[package]]
 name = "master-data"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "common",
  "csv",
@@ -2242,7 +2247,7 @@ dependencies = [
 
 [[package]]
 name = "normalization"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "chrono",
  "common",
@@ -2515,8 +2520,32 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
+name = "opentally-cli"
+version = "0.9.0"
+dependencies = [
+ "accounting",
+ "chrono",
+ "common",
+ "file-export",
+ "grouping",
+ "ingestion",
+ "mapping",
+ "master-data",
+ "normalization",
+ "opentally-core",
+ "persistence",
+ "reconciliation",
+ "serde",
+ "serde_json",
+ "tally-adapter",
+ "tally-xml",
+ "tempfile",
+ "validation",
+]
+
+[[package]]
 name = "opentally-core"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "accounting",
  "batch",
@@ -2543,7 +2572,7 @@ dependencies = [
 
 [[package]]
 name = "opentally-desktop"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "accounting",
  "batch",
@@ -2573,7 +2602,7 @@ dependencies = [
 
 [[package]]
 name = "opentally-tests"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "accounting",
  "batch",
@@ -2662,11 +2691,12 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "persistence"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "chrono",
  "common",
  "hex",
+ "ring",
  "rusqlite",
  "serde",
  "serde_json",
@@ -3029,15 +3059,17 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
 name = "reconciliation"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "accounting",
  "chrono",
  "common",
  "master-data",
  "persistence",
+ "rust_decimal",
  "serde",
  "serde_json",
+ "strsim",
  "tally-adapter",
 ]
 
@@ -3772,7 +3804,7 @@ dependencies = [
 
 [[package]]
 name = "tally-adapter"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "accounting",
  "async-trait",
@@ -3786,7 +3818,7 @@ dependencies = [
 
 [[package]]
 name = "tally-json"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "accounting",
  "async-trait",
@@ -3802,7 +3834,7 @@ dependencies = [
 
 [[package]]
 name = "tally-xml"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "accounting",
  "async-trait",
@@ -4588,7 +4620,7 @@ dependencies = [
 
 [[package]]
 name = "validation"
-version = "0.6.0"
+version = "0.9.0"
 dependencies = [
  "accounting",
  "chrono",

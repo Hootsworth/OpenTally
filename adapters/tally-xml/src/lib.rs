@@ -11,7 +11,8 @@ pub mod transport;
 pub use adapter::TallyXmlAdapter;
 pub use error_translator::{translate_line_error, translate_line_errors, TranslatedTallyError};
 pub use parser::{
-    decode_tally_bytes, parse_companies_xml, parse_import_response_xml, parse_masters_xml,
+    decode_tally_bytes, parse_companies_xml, parse_daybook_vouchers_xml, parse_import_response_xml,
+    parse_masters_xml, TallyDayBookVoucher,
 };
 pub use serializer::{
     build_list_companies_xml, build_list_ledgers_xml, build_verify_vouchers_xml,

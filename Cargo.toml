@@ -18,11 +18,12 @@ members = [
     "adapters/tally-json",
     "adapters/file-export",
     "apps/desktop/src-tauri",
+    "apps/cli",
     "tests",
 ]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.9.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/Hootsworth/OpenTally"
@@ -50,3 +51,5 @@ tokio = { version = "1.43", features = ["sync", "time", "rt-multi-thread", "macr
 proptest = "1.6"
 async-trait = "0.1"
 tempfile = "3.15"
+ring = "0.17"
+zip = { version = "9.9", default-features = false, features = ["deflate"] }

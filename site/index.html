@@ -191,7 +191,7 @@ footer .mark{background:var(--yellow);color:var(--ink)}
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to main content</a>
-<div class="strip"><div class="wrap"><span><strong>v0.6.0</strong> — openTally is an Apache-2.0 open-source accounting workbench for Windows &amp; macOS</span><a class="link" href="https://github.com/Hootsworth/OpenTally/releases">GitHub Releases</a></div></div>
+<div class="strip"><div class="wrap"><span><strong>v0.9.0 Release Candidate</strong> — openTally is an Apache-2.0 open-source accounting workbench &amp; CLI for Windows &amp; macOS</span><a class="link" href="https://github.com/Hootsworth/OpenTally/releases">GitHub Releases</a></div></div>
 <header class="top"><div class="wrap nav">
   <a class="brand" href="#top" aria-label="openTally home"><span class="mark" aria-hidden="true">oT</span><span>open<b>Tally</b></span></a>
   <nav aria-label="Primary"><ul><li><a class="link" href="#downloads">Downloads</a></li><li><a class="link" href="#workflow">Workflow</a></li><li><a class="link" href="#compatibility">Compatibility</a></li><li><a class="link" href="#security">Security</a></li><li><a class="link" href="#faq">FAQ</a></li></ul></nav>
@@ -212,7 +212,7 @@ footer .mark{background:var(--yellow);color:var(--ink)}
       <a id="hero-download-btn" class="btn" href="https://github.com/Hootsworth/OpenTally/releases/latest"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></svg><span id="hero-download-label">Download openTally</span></a>
       <a class="link" href="https://github.com/Hootsworth/OpenTally">View source on GitHub</a>
     </div>
-    <p class="meta"><span id="hero-download-meta">v0.6.0 · Apache-2.0 · Choose Windows or macOS installer</span><a class="link" href="#downloads">All platforms &amp; installers</a></p>
+    <p class="meta"><span id="hero-download-meta">v0.9.0 · Apache-2.0 · Choose Windows or macOS installer</span><a class="link" href="#downloads">All platforms &amp; installers</a></p>
   </div>
 
   <div class="hero-art" aria-label="openTally workbench voucher preview">
@@ -237,9 +237,9 @@ footer .mark{background:var(--yellow);color:var(--ink)}
 </section>
 
 <ul class="facts">
-  <li><h3><span class="sq" aria-hidden="true"></span>Exact decimal accounting</h3><p><code>rust_decimal</code> math and SQLite <code>TEXT</code> storage prevent floating-point rounding drift.</p></li>
-  <li><h3><span class="sq" aria-hidden="true"></span>Full cell provenance</h3><p>Trace every generated debit or credit line back to its source sheet, row, and column.</p></li>
-  <li><h3><span class="sq" aria-hidden="true"></span>Safe XML &amp; JSON posting</h3><p>Chunked batches, crash-safe uncertain recovery, XML file export fallback, and reconciliation diffs.</p></li>
+  <li><h3><span class="sq" aria-hidden="true"></span>Exact decimal &amp; GST accounting</h3><p><code>rust_decimal</code> math, Mod-36 GSTIN checks, auto round-off, GSTR-1/2B prep, and SQLite <code>TEXT</code> storage prevent rounding drift.</p></li>
+  <li><h3><span class="sq" aria-hidden="true"></span>Presets &amp; full cell provenance</h3><p>10 built-in Indian bank, marketplace &amp; billing presets, portable templates, and exact cell-to-voucher provenance.</p></li>
+  <li><h3><span class="sq" aria-hidden="true"></span>Forensics, CLI &amp; CA audit packs</h3><p>Two-way DayBook XML diffs, cross-batch duplicate scans, signed SHA-256 CA Audit Packs, and headless <code>opentally</code> CLI.</p></li>
 </ul>
 
 <section id="downloads" class="s white" aria-labelledby="dl-h"><div class="wrap">
@@ -260,14 +260,14 @@ footer .mark{background:var(--yellow);color:var(--ink)}
       <p class="req">macOS 12+ (Apple Silicon native) · Supports Tally XML file export &amp; private-LAN HTTP endpoints</p>
     </article>
   </div>
-  <div class="rel" role="status" aria-live="polite"><span id="release-status">Checking GitHub Releases for latest published v0.6.0 installers…</span><a class="link" href="https://github.com/Hootsworth/OpenTally/releases">Open Releases on GitHub</a></div>
+  <div class="rel" role="status" aria-live="polite"><span id="release-status">Checking GitHub Releases for latest published v0.9.0 installers…</span><a class="link" href="https://github.com/Hootsworth/OpenTally/releases">Open Releases on GitHub</a></div>
   <div class="src">
-    <div><h3>Linux &amp; build from source</h3><p>Linux packages (<code>.AppImage</code> / <code>.deb</code>) are configured in CI alongside Windows &amp; macOS, or build locally with Rust + Node 22.</p></div>
+    <div><h3>Linux, CLI &amp; build from source</h3><p>Linux bundles (<code>.AppImage</code> / <code>.deb</code>) and <code>SHA256SUMS.txt</code> checksums publish via release CI, or build the desktop app and headless <code>opentally-cli</code> locally with Rust + Node 22.</p></div>
     <div><div class="cp"><span id="copy-status" aria-live="polite"></span><button type="button" id="copy-build-cmd" class="btn sm">Copy commands</button></div>
     <pre role="region" aria-label="Build from source commands" tabindex="0"><code id="build-commands" style="background:none;padding:0">git clone https://github.com/Hootsworth/OpenTally.git
 cd OpenTally
-npm --prefix apps/desktop ci
-npm --prefix apps/desktop run tauri build</code></pre></div>
+cargo build --release -p opentally-cli
+npm --prefix apps/desktop ci && npm --prefix apps/desktop run tauri build</code></pre></div>
   </div>
 </div></section>
 
@@ -297,10 +297,10 @@ npm --prefix apps/desktop run tauri build</code></pre></div>
 <section id="workflow" class="s dark" aria-labelledby="w-h"><div class="wrap">
   <div class="sh"><h2 id="w-h" class="disp">From messy spreadsheets to reconciled vouchers</h2><p>Every step writes deterministic records to local SQLite so you can review, resume, and audit before anything reaches Tally.</p></div>
   <div class="pipe" id="pipe">
-    <article class="step" style="--n:0"><p class="n">1</p><h3>Import Studio &amp; Profiles</h3><p>Ingest CSV, TSV, XLSX, XLS, and ODS spreadsheets with encoding detection, row-index provenance, and reusable column mapping profiles.</p></article>
-    <article class="step" style="--n:1"><p class="n">2</p><h3>Grouping &amp; Accounting</h3><p>Group multi-line Sales, Purchase, Receipt, Payment, Journal, Contra, and Note vouchers with GST tax splits, round-off, and debit = credit balance checks.</p></article>
-    <article class="step" style="--n:2"><p class="n">3</p><h3>Validation &amp; Masters</h3><p>Run 11 validation categories separating blockers from warnings, with advisory fuzzy matching against cached Tally Ledgers, Stock Items, and Units.</p></article>
-    <article class="step" style="--n:3"><p class="n">4</p><h3>Safe Posting &amp; Reconcile</h3><p>Post in chunked XML or JSON batches with explicit <code style="background:rgba(255,255,255,.15)">Uncertain</code> recovery, export Tally XML for offline import, and diff local vs. Tally vouchers.</p></article>
+    <article class="step" style="--n:0"><p class="n">1</p><h3>Import Studio &amp; 10 Presets</h3><p>Ingest CSV, TSV, XLSX, XLS, and ODS spreadsheets across multi-company workspaces with 10 Indian bank/platform presets, running-balance verification, and portable templates.</p></article>
+    <article class="step" style="--n:1"><p class="n">2</p><h3>Inventory, Bank &amp; Grouping</h3><p>Group multi-line Sales, Purchase, Receipt, Payment, Journal, Contra, Credit/Debit Notes, item batches, cost centres, bank narration rules, and audited Undo/Redo edits.</p></article>
+    <article class="step" style="--n:2"><p class="n">3</p><h3>Validation &amp; Forensics</h3><p>Run 11 validation categories, GSTIN Mod-36 checks, cross-batch duplicate forensics, and advisory fuzzy matching against cached Tally Ledgers and Stock Items.</p></article>
+    <article class="step" style="--n:3"><p class="n">4</p><h3>Diffs, Posting &amp; CA Packs</h3><p>Post safely with <code style="background:rgba(255,255,255,.15)">Uncertain</code> recovery, run two-way Tally DayBook XML diffs, reconcile GSTR-2B, and export SHA-256 CA Audit Packs via GUI or <code style="background:rgba(255,255,255,.15)">opentally-cli</code>.</p></article>
   </div>
 </div></section>
 
@@ -309,17 +309,17 @@ npm --prefix apps/desktop run tauri build</code></pre></div>
     <caption>Tally version compatibility (XML baseline + capability-gated JSON)</caption>
     <thead><tr><th scope="col">Tally edition</th><th scope="col">Transport modes</th><th scope="col">Verification status</th></tr></thead>
     <tbody>
-      <tr><td>TallyPrime 7.x</td><td>XML HTTP (baseline), Tally XML file export, capability-gated JSON beta</td><td><span class="warn">Mock &amp; fixture verified; live verification open</span></td></tr>
-      <tr><td>TallyPrime 1.x – 6.x</td><td>XML HTTP (localhost / private LAN) &amp; Tally XML file export</td><td><span class="warn">Mock &amp; fixture verified; live verification open</span></td></tr>
-      <tr><td>Tally.ERP 9 (6.x)</td><td>XML HTTP (localhost / private LAN) &amp; Tally XML file export</td><td><span class="warn">Mock &amp; fixture verified; live verification open</span></td></tr>
+      <tr><td>TallyPrime 7.x</td><td>XML HTTP (baseline), Tally XML file export, capability-gated JSON beta</td><td><span class="warn">Mock &amp; fixture verified; live verification scheduled for v1.0.0</span></td></tr>
+      <tr><td>TallyPrime 1.x – 6.x</td><td>XML HTTP (localhost / private LAN) &amp; Tally XML file export</td><td><span class="warn">Mock &amp; fixture verified; live verification scheduled for v1.0.0</span></td></tr>
+      <tr><td>Tally.ERP 9 (6.x)</td><td>XML HTTP (localhost / private LAN) &amp; Tally XML file export</td><td><span class="warn">Mock &amp; fixture verified; live verification scheduled for v1.0.0</span></td></tr>
     </tbody></table></div>
   <aside id="security" class="sec" aria-labelledby="sec-h">
     <span class="tag">Apache-2.0</span>
     <h2 id="sec-h">Built-in safety &amp; privacy</h2>
     <ul>
       <li><strong>Private-host boundary checks</strong>Tally endpoints restrict traffic to localhost and private RFC-1918 networks unless explicitly permitted.</li>
-      <li><strong>XML / XXE &amp; formula-injection safety</strong>Strict XML entity rejection and formula neutralization on exported CSV/Excel error reports.</li>
-      <li><strong>Zero cloud lock-in</strong>All ledgers, mapping profiles, vouchers, and posting receipts stay in local SQLite on your disk.</li>
+      <li><strong>AES-256-GCM encrypted backups</strong>Optional passphrase-derived (<code>PBKDF2-HMAC-SHA256</code>) encrypted SQLite backups with SHA-256 integrity verification.</li>
+      <li><strong>XML / XXE &amp; formula-injection safety</strong>Strict XML entity rejection, formula neutralization on exported CSV/GSTR reports, and local SQLite persistence.</li>
     </ul>
     <p class="req">Full documentation: <a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/COMPATIBILITY.md">Compatibility</a> and <a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/THREAT_MODEL.md">Threat Model</a></p>
   </aside>
@@ -332,7 +332,8 @@ npm --prefix apps/desktop run tauri build</code></pre></div>
     <details name="faq"><summary>Which Windows and macOS versions are supported?</summary><p>Windows installers target Windows 10 and 11 (64-bit <code>x86_64</code>) via <code>.msi</code> and NSIS <code>.exe</code>. macOS builds target Apple Silicon (<code>aarch64</code>) on macOS 12+ via <code>.dmg</code>, with full details on GitHub Releases.</p></details>
     <details name="faq"><summary>Can I use openTally without connecting directly to Tally over HTTP?</summary><p>Yes. You can import spreadsheets, configure column profiles, group and validate vouchers locally, and export Tally-compatible XML import files or review spreadsheets without an active HTTP connection to Tally.</p></details>
     <details name="faq"><summary>How does openTally handle disconnects or timeouts mid-batch?</summary><p>Chunked batches assign deterministic GUIDs and checkpoint each chunk in SQLite. If Tally drops a connection or returns truncated XML, openTally marks the chunk <code>Uncertain</code> rather than blindly retrying and creating duplicates, then lets you reconcile before resuming.</p></details>
-    <details name="faq"><summary>What if prebuilt installers are not listed on GitHub Releases yet?</summary><p>The repository ships a GitHub Actions release workflow (<code>.github/workflows/release.yml</code>) that builds Windows, macOS, and Linux bundles when a version tag (<code>v*</code>) is pushed. Until a tag is published, download buttons link to GitHub Releases and you can build from source with the commands above.</p></details>
+    <details name="faq"><summary>What if prebuilt installers are not listed on GitHub Releases yet?</summary><p>The repository ships a GitHub Actions release workflow (<code>.github/workflows/release.yml</code>) that builds Windows, macOS, and Linux bundles with <code>SHA256SUMS.txt</code> when a version tag (<code>v*</code>) is pushed. Until a tag finishes publishing, download buttons link to GitHub Releases and you can build from source with the commands above.</p></details>
+    <details name="faq"><summary>Can CA firms automate checks or encrypt local backups with <code>opentally-cli</code>?</summary><p>Yes. The headless <code>opentally</code> CLI runs preset/template validation, Tally XML/JSON/Audit-Pack export, two-way DayBook XML diffs, and PBKDF2 + AES-256-GCM encrypted SQLite backup creation/verification with CI exit codes (<code>0</code> clean, <code>2</code> discrepancies, <code>1</code> error).</p></details>
   </div>
 </div></section>
 
@@ -353,7 +354,7 @@ npm --prefix apps/desktop run tauri build</code></pre></div>
 (function(){"use strict";
 var $=function(i){return document.getElementById(i)},RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
 var ALL="https://github.com/Hootsworth/OpenTally/releases",LATEST=ALL+"/latest",API="https://api.github.com/repos/Hootsworth/OpenTally/releases/latest";
-var S={detectedOs:"other",selectedOs:"windows",macArch:"apple-silicon",releaseVersion:"v0.6.0",assets:{winMsi:LATEST,winExe:LATEST,macArm:LATEST,macIntel:ALL,releaseFound:false}};
+var S={detectedOs:"other",selectedOs:"windows",macArch:"apple-silicon",releaseVersion:"v0.9.0",assets:{winMsi:LATEST,winExe:LATEST,macArm:LATEST,macIntel:ALL,releaseFound:false}};
 function detectPlatform(n){n=n||navigator;var p=(n.userAgentData&&n.userAgentData.platform)||"",l=n.platform||"",u=n.userAgent||"",c=(p+" "+l+" "+u).toLowerCase();
  if(/iphone|ipad|ipod|android/.test(c))return"other";if(/win/.test(p.toLowerCase())||/win/.test(l.toLowerCase())||/windows/.test(u.toLowerCase()))return"windows";return/mac/.test(c)?"macos":"other"}
 function dlFor(os){return os==="macos"?{url:S.assets.macArm,t:"Download for macOS (.dmg)",m:S.releaseVersion+" · Apple Silicon (aarch64) .dmg · Intel also on GitHub Releases"}:{url:S.assets.winMsi,t:"Download for Windows (.msi)",m:S.releaseVersion+" · Windows 10/11 64-bit (.msi) · NSIS .exe also available"}}
@@ -370,7 +371,7 @@ function render(){var w=S.selectedOs==="windows",m=S.selectedOs==="macos",a=dlFo
 function selectPlatform(os){if(os==="windows"||os==="macos"){S.selectedOs=os;render()}}
 function applyReleasePayload(r){var el=$("release-status"),A=S.assets;
  if(!r||!Array.isArray(r.assets)||!r.assets.length){A.releaseFound=false;A.winMsi=A.winExe=A.macArm=A.macIntel=ALL;el.textContent="Prebuilt installers publish automatically on GitHub Releases when a release tag is cut — or build from source below.";render();return}
- S.releaseVersion=r.tag_name||"v0.6.0";var fb=r.html_url||LATEST,f=function(re){return r.assets.find(function(x){return re.test(x.name||"")})},
+ S.releaseVersion=r.tag_name||"v0.9.0";var fb=r.html_url||LATEST,f=function(re){return r.assets.find(function(x){return re.test(x.name||"")})},
  msi=f(/\.msi$/i),exe=f(/\.exe$/i),arm=f(/(aarch64|arm64).*\.dmg$/i)||r.assets.find(function(x){return/\.dmg$/i.test(x.name||"")&&!/(x64|x86_64|intel)/i.test(x.name||"")}),intel=f(/(x64|x86_64|intel).*\.dmg$/i),u=function(x,d){return x&&x.browser_download_url?x.browser_download_url:d};
  A.winMsi=u(msi,fb);A.winExe=u(exe,fb);A.macArm=u(arm,fb);A.macIntel=u(intel,ALL);A.releaseFound=!!(msi||exe||arm);
  el.textContent=A.releaseFound?"Latest release "+S.releaseVersion+" detected from GitHub Releases — direct Windows & macOS installers linked below.":"Release "+S.releaseVersion+" found on GitHub Releases — view all packaged assets on GitHub.";render()}

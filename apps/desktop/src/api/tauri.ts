@@ -1,13 +1,19 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AuditEventDto,
+  AuditPackExportResultDto,
   BackupManifestDto,
   BatchDto,
   BulkEditOperationDto,
   CompanyProfileDto,
+  CompanySummaryDto,
   ConnectionTestDto,
+  DuplicateForensicReportDto,
+  EncryptedBackupManifestDto,
   ExportResultDto,
   FieldMappingInputDto,
+  Gstr1ReportDto,
+  Gstr2bReconciliationReportDto,
   ImportedPortableTemplateDto,
   IngestionResultDto,
   MappingTemplateDto,
@@ -22,6 +28,7 @@ import type {
   SourceRowDto,
   TallyConnectionDto,
   TranslatedTallyErrorDto,
+  TwoWayDiffReportDto,
   ValidationIssueDto,
   VoucherDto,
   VoucherInlineEditInputDto,
@@ -300,11 +307,33 @@ export const api = {
       reversalDate,
     }),
 
-  // Audit & Backup
+  // Audit, Multi-Company, GST Prep, Forensics & Encrypted Backup
+  workspaceCompanySummaries: (workspaceId: string) =>
+    callBackend<CompanySummaryDto[]>("workspace_company_summaries", { workspaceId }),
+  reconciliationTwoWayDiffXml: (batchId: string, tallyDaybookXmlPath: string) =>
+    callBackend<TwoWayDiffReportDto>("reconciliation_two_way_diff_xml", {
+      batchId,
+      tallyDaybookXmlPath,
+    }),
+  reconciliationCrossBatchDuplicates: (batchId: string) =>
+    callBackend<DuplicateForensicReportDto>("reconciliation_cross_batch_duplicates", { batchId }),
+  gstGenerateGstr1Report: (batchId: string) =>
+    callBackend<Gstr1ReportDto>("gst_generate_gstr1_report", { batchId }),
+  gstReconcileGstr2bCsv: (batchId: string, gstr2bCsvPath: string) =>
+    callBackend<Gstr2bReconciliationReportDto>("gst_reconcile_gstr2b_csv", {
+      batchId,
+      gstr2bCsvPath,
+    }),
+  batchExportAuditPack: (batchId: string, destZipPath: string) =>
+    callBackend<AuditPackExportResultDto>("batch_export_audit_pack", { batchId, destZipPath }),
   auditList: (workspaceId: string, limit: number) =>
     callBackend<AuditEventDto[]>("audit_list", { workspaceId, limit }),
   backupCreate: (destPath: string) =>
     callBackend<BackupManifestDto>("backup_create", { destPath }),
   backupVerify: (backupPath: string) =>
     callBackend<boolean>("backup_verify", { backupPath }),
+  backupCreateEncrypted: (destPath: string, passphrase: string) =>
+    callBackend<EncryptedBackupManifestDto>("backup_create_encrypted", { destPath, passphrase }),
+  backupVerifyEncrypted: (encPath: string, passphrase: string) =>
+    callBackend<boolean>("backup_verify_encrypted", { encPath, passphrase }),
 };

@@ -127,37 +127,51 @@ fn benchmark_50k_rows_parse_normalize_and_validate() {
     let val_report = validate_vouchers(&snap.vouchers, &val_ctx);
     let val_dur = t_val.elapsed();
 
+    let (parse_limit, norm_limit, val_limit) = if cfg!(debug_assertions) {
+        (15.0, 15.0, 30.0)
+    } else {
+        (3.0, 3.0, 3.0)
+    };
+
     println!(
-        "=== 50K BENCHMARK ({} {}) ===\n\
+        "=== 50K BENCHMARK ({} {}, {}) ===\n\
          Data rows: 50,000 | Vouchers: {}\n\
-         Parse:     {:.3}s (target <10.0s)\n\
-         Normalise: {:.3}s (target <10.0s)\n\
-         Group+Val: {:.3}s (target <15.0s)\n\
+         Parse:     {:.3}s (target <{:.1}s)\n\
+         Normalise: {:.3}s (target <{:.1}s)\n\
+         Group+Val: {:.3}s (target <{:.1}s)\n\
          Issues:    {} errors, {} warnings",
         std::env::consts::OS,
         std::env::consts::ARCH,
+        if cfg!(debug_assertions) {
+            "debug"
+        } else {
+            "release"
+        },
         snap.vouchers.len(),
         parse_dur.as_secs_f64(),
+        parse_limit,
         norm_dur.as_secs_f64(),
+        norm_limit,
         val_dur.as_secs_f64(),
+        val_limit,
         val_report.error_count,
         val_report.warning_count,
     );
 
     assert_eq!(snap.vouchers.len(), 25_000);
     assert!(
-        parse_dur.as_secs_f64() < 10.0,
-        "Parse exceeded 10s target: {:?}",
+        parse_dur.as_secs_f64() < parse_limit,
+        "Parse exceeded {parse_limit:.1}s target: {:?}",
         parse_dur
     );
     assert!(
-        norm_dur.as_secs_f64() < 10.0,
-        "Normalise exceeded 10s target: {:?}",
+        norm_dur.as_secs_f64() < norm_limit,
+        "Normalise exceeded {norm_limit:.1}s target: {:?}",
         norm_dur
     );
     assert!(
-        val_dur.as_secs_f64() < 15.0,
-        "Group+Validation exceeded 15s target: {:?}",
+        val_dur.as_secs_f64() < val_limit,
+        "Group+Validation exceeded {val_limit:.1}s target: {:?}",
         val_dur
     );
 }

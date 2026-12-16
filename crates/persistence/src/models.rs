@@ -269,3 +269,17 @@ pub struct AuditEventRecord {
     pub metadata_json: String,
     pub created_at: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CompanySummaryRecord {
+    pub company_id: CompanyId,
+    pub display_name: String,
+    pub tally_company_name: String,
+    pub default_currency: String,
+    pub fiscal_year_start: Option<String>,
+    pub fiscal_year_end: Option<String>,
+    pub batch_count: usize,
+    pub voucher_count: usize,
+    pub master_count: usize,
+    pub last_batch_at: Option<String>,
+}

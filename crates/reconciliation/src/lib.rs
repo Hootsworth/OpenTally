@@ -1,5 +1,16 @@
 //! Posting plans, bounded chunking, response reconciliation, safe retry gating,
-//! and explicit reversing-voucher workflows.
+//! two-way diffs, cross-batch duplicate forensics, and explicit reversing-voucher workflows.
+
+pub mod diff;
+pub mod duplicates;
+
+pub use diff::{
+    compute_two_way_diff, DiffStatus, RemoteVoucherSnapshot, TwoWayDiffReport, VoucherDiffItem,
+};
+pub use duplicates::{
+    analyze_cross_batch_duplicates, DuplicateForensicFinding, DuplicateForensicReport,
+    DuplicateMatchKind, HistoricalVoucherRef,
+};
 
 use accounting::CanonicalVoucher;
 use chrono::{NaiveDate, Utc};

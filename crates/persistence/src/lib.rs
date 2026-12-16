@@ -6,7 +6,7 @@ pub mod db;
 pub mod models;
 pub mod repositories;
 
-pub use backup::{BackupManifest, BackupService};
+pub use backup::{BackupManifest, BackupService, EncryptedBackupManifest};
 pub use db::Database;
 pub use models::*;
 pub use repositories::*;

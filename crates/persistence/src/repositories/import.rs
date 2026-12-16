@@ -277,6 +277,115 @@ impl<'a> ImportRepository<'a> {
         self.list_vouchers_where("WHERE batch_id = ?1", &batch_id.to_string())
     }
 
+    pub fn list_company_vouchers_for_forensics(
+        &self,
+        company_id: CompanyId,
+        exclude_batch_id: Option<common::BatchId>,
+    ) -> Result<Vec<(VoucherRecord, Option<String>)>> {
+        self.db.with_conn(|conn| {
+            let excl = exclude_batch_id.map(|b| b.to_string()).unwrap_or_default();
+            let mut stmt = conn
+                .prepare(
+                    "SELECT v.id, v.batch_id, v.import_job_id, v.company_id, v.voucher_type, v.voucher_number,
+                            v.reference, v.voucher_date, v.party_ledger_name, v.narration, v.currency,
+                            v.currency_scale, v.grouping_key, v.grouping_explanation, v.validation_state,
+                            v.posting_state, v.payload_json, v.created_at, v.updated_at, b.name
+                     FROM canonical_vouchers v
+                     LEFT JOIN batches b ON b.id = v.batch_id
+                     WHERE v.company_id = ?1
+                       AND (?2 = '' OR v.batch_id IS NULL OR v.batch_id <> ?2)
+                     ORDER BY v.created_at ASC, v.rowid ASC",
+                )
+                .map_err(|e| AppError::persistence("ERR_VCH_FORENSICS", e.to_string()))?;
+            let rows = stmt
+                .query_map(params![company_id.to_string(), excl], |r| {
+                    Ok((
+                        (
+                            r.get::<_, String>(0)?,
+                            r.get::<_, Option<String>>(1)?,
+                            r.get::<_, String>(2)?,
+                            r.get::<_, String>(3)?,
+                            r.get::<_, String>(4)?,
+                            r.get::<_, String>(5)?,
+                            r.get::<_, String>(6)?,
+                            r.get::<_, String>(7)?,
+                            r.get::<_, Option<String>>(8)?,
+                            r.get::<_, String>(9)?,
+                            r.get::<_, String>(10)?,
+                            r.get::<_, u32>(11)?,
+                            r.get::<_, String>(12)?,
+                            r.get::<_, String>(13)?,
+                            r.get::<_, String>(14)?,
+                            r.get::<_, String>(15)?,
+                            r.get::<_, String>(16)?,
+                            r.get::<_, String>(17)?,
+                            r.get::<_, String>(18)?,
+                        ),
+                        r.get::<_, Option<String>>(19)?,
+                    ))
+                })
+                .map_err(|e| AppError::persistence("ERR_VCH_FORENSICS_Q", e.to_string()))?;
+            let mut out = Vec::new();
+            for row in rows {
+                let (
+                    (
+                        id_s,
+                        b_s,
+                        j_s,
+                        c_s,
+                        voucher_type,
+                        voucher_number,
+                        reference,
+                        voucher_date,
+                        party_ledger_name,
+                        narration,
+                        currency,
+                        currency_scale,
+                        grouping_key,
+                        grouping_explanation,
+                        validation_state,
+                        posting_state,
+                        payload_json,
+                        created_at,
+                        updated_at,
+                    ),
+                    batch_name,
+                ) = row.map_err(|e| AppError::persistence("ERR_VCH_FORENSICS_R", e.to_string()))?;
+                out.push((
+                    VoucherRecord {
+                        id: VoucherId::parse(&id_s)
+                            .map_err(|e| AppError::persistence("ERR_VCH_ID", e.to_string()))?,
+                        batch_id: b_s
+                            .map(|s| common::BatchId::parse(&s))
+                            .transpose()
+                            .map_err(|e| AppError::persistence("ERR_BATCH_ID", e.to_string()))?,
+                        import_job_id: ImportJobId::parse(&j_s)
+                            .map_err(|e| AppError::persistence("ERR_JOB_ID", e.to_string()))?,
+                        company_id: CompanyId::parse(&c_s)
+                            .map_err(|e| AppError::persistence("ERR_CO_ID", e.to_string()))?,
+                        voucher_type,
+                        voucher_number,
+                        reference,
+                        voucher_date,
+                        party_ledger_name,
+                        narration,
+                        currency,
+                        currency_scale,
+                        grouping_key,
+                        grouping_explanation,
+                        validation_state,
+                        posting_state,
+                        payload_json,
+                        created_at,
+                        updated_at,
+                    },
+                    batch_name,
+                ));
+            }
+            Ok(out)
+        })
+    }
+
     fn list_vouchers_where(&self, where_clause: &str, param: &str) -> Result<Vec<VoucherRecord>> {
         self.db.with_conn(|conn| {
             let sql = format!(

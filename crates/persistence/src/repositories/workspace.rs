@@ -1,6 +1,7 @@
 use crate::db::Database;
 use crate::models::{
-    AuditEventRecord, CompanyProfileRecord, TallyConnectionRecord, WorkspaceRecord,
+    AuditEventRecord, CompanyProfileRecord, CompanySummaryRecord, TallyConnectionRecord,
+    WorkspaceRecord,
 };
 use chrono::Utc;
 use common::{AppError, AuditEventId, CompanyId, ConnectionId, Result, WorkspaceId};
@@ -273,6 +274,72 @@ impl<'a> WorkspaceRepository<'a> {
                     updated_at,
                 })),
             }
+        })
+    }
+
+    pub fn list_company_summaries(
+        &self,
+        workspace_id: WorkspaceId,
+    ) -> Result<Vec<CompanySummaryRecord>> {
+        self.db.with_conn(|conn| {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT cp.id, cp.display_name, cp.tally_company_name, cp.default_currency,
+                            cp.fiscal_year_start, cp.fiscal_year_end,
+                            (SELECT COUNT(*) FROM batches b WHERE b.company_id = cp.id) AS batch_count,
+                            (SELECT COUNT(*) FROM canonical_vouchers cv WHERE cv.company_id = cp.id) AS voucher_count,
+                            (SELECT COUNT(*) FROM masters m WHERE m.company_id = cp.id) AS master_count,
+                            (SELECT MAX(b.created_at) FROM batches b WHERE b.company_id = cp.id) AS last_batch_at
+                     FROM company_profiles cp
+                     WHERE cp.workspace_id = ?1
+                     ORDER BY cp.created_at DESC",
+                )
+                .map_err(|e| AppError::persistence("ERR_CO_SUMMARY", e.to_string()))?;
+            let rows = stmt
+                .query_map(params![workspace_id.to_string()], |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, String>(3)?,
+                        r.get::<_, Option<String>>(4)?,
+                        r.get::<_, Option<String>>(5)?,
+                        r.get::<_, i64>(6)?,
+                        r.get::<_, i64>(7)?,
+                        r.get::<_, i64>(8)?,
+                        r.get::<_, Option<String>>(9)?,
+                    ))
+                })
+                .map_err(|e| AppError::persistence("ERR_CO_SUMMARY_Q", e.to_string()))?;
+            let mut out = Vec::new();
+            for row in rows {
+                let (
+                    id_s,
+                    display_name,
+                    tally_company_name,
+                    default_currency,
+                    fiscal_year_start,
+                    fiscal_year_end,
+                    batch_count,
+                    voucher_count,
+                    master_count,
+                    last_batch_at,
+                ) = row.map_err(|e| AppError::persistence("ERR_CO_SUMMARY_R", e.to_string()))?;
+                out.push(CompanySummaryRecord {
+                    company_id: CompanyId::parse(&id_s)
+                        .map_err(|e| AppError::persistence("ERR_CO_ID", e.to_string()))?,
+                    display_name,
+                    tally_company_name,
+                    default_currency,
+                    fiscal_year_start,
+                    fiscal_year_end,
+                    batch_count: batch_count.max(0) as usize,
+                    voucher_count: voucher_count.max(0) as usize,
+                    master_count: master_count.max(0) as usize,
+                    last_batch_at,
+                });
+            }
+            Ok(out)
         })
     }
 

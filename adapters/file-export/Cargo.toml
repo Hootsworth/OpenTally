@@ -9,12 +9,19 @@ publish.workspace = true
 
 [dependencies]
 accounting = { path = "../../crates/accounting" }
+chrono = { workspace = true }
 common = { path = "../../crates/common" }
 csv = { workspace = true }
 hex = { workspace = true }
 master-data = { path = "../../crates/master-data" }
+rust_decimal = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
 sha2 = { workspace = true }
 tally-adapter = { path = "../../crates/tally-adapter" }
 tally-json = { path = "../tally-json" }
 tally-xml = { path = "../tally-xml" }
+zip = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

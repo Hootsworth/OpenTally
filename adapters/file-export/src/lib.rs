@@ -1,5 +1,17 @@
-//! Manual file export adapter (XML, capability-gated JSON, and formula-safe CSV)
-//! with path validation and SHA-256 artifact retention.
+//! Manual file export adapter (XML, capability-gated JSON, formula-safe CSV,
+//! GSTR-1/2B prep reports, and SHA-256 verified CA Audit Packs).
+
+pub mod audit_pack;
+pub mod gst_reports;
+
+pub use audit_pack::{
+    export_ca_audit_pack, AuditPackEntry, AuditPackExportResult, AuditPackManifest,
+};
+pub use gst_reports::{
+    build_gstr1_report, reconcile_gstr2b_csv, Gstr1B2bRow, Gstr1B2cSummaryRow, Gstr1CdnrRow,
+    Gstr1Report, Gstr2bDiffItem, Gstr2bMatchStatus, Gstr2bPurchaseRow, Gstr2bReconciliationReport,
+    HsnSummaryRow,
+};
 
 use accounting::{CanonicalVoucher, EntryDirection};
 use common::{AppError, Result, VoucherId};

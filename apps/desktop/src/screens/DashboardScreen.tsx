@@ -7,12 +7,15 @@ export const DashboardScreen: React.FC = () => {
     workspaces,
     activeWorkspaceId,
     companies,
+    companySummaries,
     activeCompanyId,
     batches,
     vouchers,
     issues,
     createWorkspace,
     createCompany,
+    selectCompany,
+    loadCompanySummaries,
     setScreen,
     selectBatch,
     busy,
@@ -218,6 +221,65 @@ export const DashboardScreen: React.FC = () => {
             </div>
           </div>
         </form>
+      </section>
+
+      {/* Multi-Company Overview */}
+      <section className="card-surface">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Multi-Company Overview</h2>
+          <button type="button" className="btn-outline-sm" onClick={() => void loadCompanySummaries()}>
+            Refresh Companies
+          </button>
+        </div>
+        {companySummaries.length === 0 ? (
+          <div style={{ color: "var(--color-ink-muted)", fontSize: 13 }}>
+            No company profiles configured yet in this workspace.
+          </div>
+        ) : (
+          <div className="data-table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Company</th>
+                  <th>Tally Company</th>
+                  <th>Currency</th>
+                  <th>Fiscal Period</th>
+                  <th>Batches</th>
+                  <th>Vouchers</th>
+                  <th>Masters</th>
+                  <th>Switch</th>
+                </tr>
+              </thead>
+              <tbody>
+                {companySummaries.map((cs) => {
+                  const isCurrent = cs.company_id === activeCompanyId;
+                  return (
+                    <tr key={cs.company_id}>
+                      <td><strong>{cs.display_name}</strong></td>
+                      <td>{cs.tally_company_name}</td>
+                      <td>{cs.default_currency}</td>
+                      <td className="tabular-nums">
+                        {cs.fiscal_year_start ?? "—"} → {cs.fiscal_year_end ?? "—"}
+                      </td>
+                      <td className="tabular-nums">{cs.batch_count}</td>
+                      <td className="tabular-nums">{cs.voucher_count}</td>
+                      <td className="tabular-nums">{cs.master_count}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className={isCurrent ? "badge badge-ok" : "btn-outline-sm"}
+                          onClick={() => void selectCompany(cs.company_id)}
+                        >
+                          {isCurrent ? "Active" : "Switch"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {/* Recent Batches */}

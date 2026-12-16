@@ -10,17 +10,15 @@ publish.workspace = true
 [dependencies]
 accounting = { path = "../../crates/accounting" }
 async-trait = { workspace = true }
+chrono = { workspace = true }
 common = { path = "../../crates/common" }
 hex = { workspace = true }
 master-data = { path = "../../crates/master-data" }
 quick-xml = { workspace = true }
 reqwest = { workspace = true }
+rust_decimal = { workspace = true }
 serde = { workspace = true }
 sha2 = { workspace = true }
 tally-adapter = { path = "../../crates/tally-adapter" }
 tokio = { workspace = true }
 tracing = { workspace = true }
-
-[dev-dependencies]
-chrono = { workspace = true }
-rust_decimal = { workspace = true }

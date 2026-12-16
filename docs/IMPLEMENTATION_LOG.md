@@ -62,3 +62,20 @@ This log records completed milestones, key engineering decisions, verification e
 - **Desktop IPC, UI & Fixtures (`apps/desktop/`, `fixtures/`):**
   - Added Tauri commands (`presets_list`, `template_export_portable`, `template_import_portable`, `bank_apply_narration_rules`, `bank_verify_running_balance`), extended Mapping Studio with Preset Picker + portable template import/export + running-balance checker, and added Bank Narration Rules + Inventory/Bill/Cost-Centre views to Voucher Explorer.
   - Added `fixtures/spreadsheets/sample_bank_hdfc.csv` and `fixtures/spreadsheets/sample_inventory_invoice.csv`.
+
+## Entry 5 — `v0.9.0` (Reconciliation, Multi-Company, CLI & Release Candidate)
+
+- **Two-Way Diff & Cross-Batch Forensics (`tally-xml`, `reconciliation`, `persistence`):**
+  - Added `parse_daybook_vouchers_xml` in `adapters/tally-xml/src/parser.rs` (UTF-8/UTF-16 BOM aware, XXE-hardened) and `compute_two_way_diff` in `crates/reconciliation/src/diff.rs` (`Matched`, `AmountMismatch`, `DateMismatch`, `PartyMismatch`, `MissingInTally`, `ExtraInTally`).
+  - Added `analyze_cross_batch_duplicates` in `crates/reconciliation/src/duplicates.rs` (`ExactVoucherNumber`, `CompositeDatePartyAmount`, `FuzzyNearDuplicate`) plus `list_company_vouchers_for_forensics` and `list_company_summaries` in `crates/persistence`.
+- **GST Prep & CA Audit Pack (`file-export`):**
+  - Added `build_gstr1_report` (B2B, B2C, CDNR, HSN summary + formula-safe HSN CSV) and `reconcile_gstr2b_csv` in `adapters/file-export/src/gst_reports.rs`.
+  - Added `export_ca_audit_pack` in `adapters/file-export/src/audit_pack.rs` bundling Tally XML, formula-safe CSV register, GSTR-1 JSON & HSN CSV, reconciliation history, audit trail, and `manifest.json` SHA-256 hashes inside a deflated `.zip`.
+- **Encrypted SQLite Backups (`persistence`):**
+  - Added `BackupService::create_encrypted_backup`, `verify_encrypted_backup`, and `verify_and_restore_encrypted` using `ring` (`PBKDF2-HMAC-SHA256` + `AES-256-GCM`).
+- **Headless CLI & Desktop UI (`apps/cli`, `apps/desktop`):**
+  - Added `apps/cli` (`opentally` binary) with `presets`, `inspect`, `validate`, `export`, `diff`, and `backup create/verify` commands + `cli_e2e` integration test.
+  - Added 8 Tauri IPC commands, Multi-Company Overview, Two-Way DayBook Diff & Duplicate Forensics UI, CA Audit Pack & GSTR-1/2B Prep controls, Encrypted Backup passphrases, Playwright config/spec, and `docs/RELEASE_SIGNING.md`.
+- **CI & Landing Page:**
+  - Updated CI & Release workflows to `ubuntu-24.04` (fixing Ubuntu 26.04 apt 403 errors) and adjusted `perf_50k` debug vs. release thresholds.
+  - Updated `site/index.html` to `v0.9.0` preserving the updated `change.html` UI/UX.

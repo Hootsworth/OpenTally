@@ -2,11 +2,16 @@ import { create } from "zustand";
 import { api, isTauriRuntime } from "../api/tauri";
 import type {
   AuditEventDto,
+  AuditPackExportResultDto,
   BatchDto,
   BulkEditOperationDto,
   CompanyProfileDto,
+  CompanySummaryDto,
   ConnectionTestDto,
+  DuplicateForensicReportDto,
   ExportResultDto,
+  Gstr1ReportDto,
+  Gstr2bReconciliationReportDto,
   IngestionResultDto,
   MappingTemplateDto,
   MasterDto,
@@ -20,6 +25,7 @@ import type {
   SourceFileInspectionDto,
   SourceRowDto,
   TallyConnectionDto,
+  TwoWayDiffReportDto,
   ValidationIssueDto,
   VoucherDto,
   VoucherInlineEditInputDto,
@@ -101,6 +107,7 @@ interface WorkbenchState {
   workspaces: WorkspaceDto[];
   activeWorkspaceId: string | null;
   companies: CompanyProfileDto[];
+  companySummaries: CompanySummaryDto[];
   activeCompanyId: string | null;
 
   inspection: SourceFileInspectionDto | null;
@@ -124,6 +131,11 @@ interface WorkbenchState {
   batches: BatchDto[];
   activeBatchId: string | null;
   lastExport: ExportResultDto | null;
+  lastAuditPack: AuditPackExportResultDto | null;
+  gstr1Report: Gstr1ReportDto | null;
+  gstr2bReport: Gstr2bReconciliationReportDto | null;
+  twoWayDiff: TwoWayDiffReportDto | null;
+  duplicateForensics: DuplicateForensicReportDto | null;
   postingChunks: PostingChunkDto[];
   reconciliations: ReconciliationDto[];
 
@@ -142,6 +154,8 @@ interface WorkbenchState {
 
   loadWorkspaces: () => Promise<void>;
   selectWorkspace: (workspaceId: string) => Promise<void>;
+  loadCompanySummaries: () => Promise<void>;
+  selectCompany: (companyId: string | null) => Promise<void>;
   createWorkspace: (name: string, description: string) => Promise<void>;
   createCompany: (input: {
     displayName: string;
@@ -212,6 +226,11 @@ interface WorkbenchState {
   selectBatch: (batchId: string) => Promise<void>;
   approveBatch: (batchId: string, warningsAcknowledged: boolean, approvedBy: string, notes: string) => Promise<void>;
   exportBatch: (batchId: string, destPath: string, format: "TallyXml" | "TallyJson" | "AuditCsv", scope: "FullBatch" | "VouchersOnly" | "MastersOnly") => Promise<void>;
+  exportAuditPack: (batchId: string, destZipPath: string) => Promise<void>;
+  generateGstr1Report: (batchId: string) => Promise<void>;
+  reconcileGstr2b: (batchId: string, gstr2bCsvPath: string) => Promise<void>;
+  runTwoWayDiff: (batchId: string, daybookXmlPath: string) => Promise<void>;
+  runDuplicateForensics: (batchId: string) => Promise<void>;
 
   saveConnection: (input: Omit<TallyConnectionDto, "id" | "workspace_id"> & { id?: string }) => Promise<void>;
   testConnection: (connectionId: string) => Promise<void>;
@@ -243,6 +262,7 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
   workspaces: [],
   activeWorkspaceId: null,
   companies: [],
+  companySummaries: [],
   activeCompanyId: null,
 
   inspection: null,
@@ -266,6 +286,11 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
   batches: [],
   activeBatchId: null,
   lastExport: null,
+  lastAuditPack: null,
+  gstr1Report: null,
+  gstr2bReport: null,
+  twoWayDiff: null,
+  duplicateForensics: null,
   postingChunks: [],
   reconciliations: [],
 
@@ -309,8 +334,9 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
   selectWorkspace: async (workspaceId) => {
     set({ busy: true, error: null, activeWorkspaceId: workspaceId });
     try {
-      const [companies, templates, batches, connections, auditEvents] = await Promise.all([
+      const [companies, companySummaries, templates, batches, connections, auditEvents] = await Promise.all([
         api.companyList(workspaceId),
+        api.workspaceCompanySummaries(workspaceId),
         api.mappingListTemplates(workspaceId),
         api.batchList(workspaceId),
         api.connectionList(workspaceId),
@@ -320,6 +346,7 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
       const masters = activeCompanyId ? await api.masterList(activeCompanyId) : [];
       set({
         companies,
+        companySummaries,
         activeCompanyId,
         templates,
         activeMappingVersionId: templates[0]?.version_id ?? null,
@@ -333,6 +360,31 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
       });
     } catch (e) {
       set({ busy: false, error: String(e) });
+    }
+  },
+
+  loadCompanySummaries: async () => {
+    const wsId = get().activeWorkspaceId;
+    if (!wsId) return;
+    try {
+      const companySummaries = await api.workspaceCompanySummaries(wsId);
+      set({ companySummaries });
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  selectCompany: async (companyId) => {
+    set({ activeCompanyId: companyId, error: null });
+    if (!companyId) {
+      set({ masters: [] });
+      return;
+    }
+    try {
+      const masters = await api.masterList(companyId);
+      set({ masters });
+    } catch (e) {
+      set({ error: String(e) });
     }
   },
 
@@ -357,8 +409,17 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
     set({ busy: true, error: null });
     try {
       const co = await api.companyCreate({ workspaceId: wsId, ...input });
-      const companies = await api.companyList(wsId);
-      set({ companies, activeCompanyId: co.id, busy: false, notice: `Configured company '${co.display_name}'` });
+      const [companies, companySummaries] = await Promise.all([
+        api.companyList(wsId),
+        api.workspaceCompanySummaries(wsId),
+      ]);
+      set({
+        companies,
+        companySummaries,
+        activeCompanyId: co.id,
+        busy: false,
+        notice: `Configured company '${co.display_name}'`,
+      });
     } catch (e) {
       set({ busy: false, error: String(e) });
     }
@@ -831,6 +892,76 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
       const lastExport = await api.batchExport({ workspaceId: wsId, batchId, destPath, format, scope });
       const batches = await api.batchList(wsId);
       set({ batches, lastExport, busy: false, notice: `Exported ${lastExport.record_count} record(s) to ${lastExport.file_path}` });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  exportAuditPack: async (batchId, destZipPath) => {
+    set({ busy: true, error: null });
+    try {
+      const lastAuditPack = await api.batchExportAuditPack(batchId, destZipPath);
+      set({
+        lastAuditPack,
+        busy: false,
+        notice: `Exported CA Audit Pack (${lastAuditPack.manifest.entries.length} artifacts, ${lastAuditPack.zip_byte_size} bytes)`,
+      });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  generateGstr1Report: async (batchId) => {
+    set({ busy: true, error: null });
+    try {
+      const gstr1Report = await api.gstGenerateGstr1Report(batchId);
+      set({
+        gstr1Report,
+        busy: false,
+        notice: `Generated GSTR-1 summary: B2B=${gstr1Report.b2b.length}, B2C=${gstr1Report.b2c_summary.length}, CDNR=${gstr1Report.cdnr.length}`,
+      });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  reconcileGstr2b: async (batchId, gstr2bCsvPath) => {
+    set({ busy: true, error: null });
+    try {
+      const gstr2bReport = await api.gstReconcileGstr2bCsv(batchId, gstr2bCsvPath);
+      set({
+        gstr2bReport,
+        busy: false,
+        notice: `GSTR-2B reconcile: ${gstr2bReport.matched_count} matched, ${gstr2bReport.tax_mismatch_count} mismatch(es)`,
+      });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  runTwoWayDiff: async (batchId, daybookXmlPath) => {
+    set({ busy: true, error: null });
+    try {
+      const twoWayDiff = await api.reconciliationTwoWayDiffXml(batchId, daybookXmlPath);
+      set({
+        twoWayDiff,
+        busy: false,
+        notice: `Two-Way Diff: ${twoWayDiff.matched_count} matched, ${twoWayDiff.mismatch_count} mismatch(es), ${twoWayDiff.missing_in_tally_count} missing in Tally`,
+      });
+    } catch (e) {
+      set({ busy: false, error: String(e) });
+    }
+  },
+
+  runDuplicateForensics: async (batchId) => {
+    set({ busy: true, error: null });
+    try {
+      const duplicateForensics = await api.reconciliationCrossBatchDuplicates(batchId);
+      set({
+        duplicateForensics,
+        busy: false,
+        notice: `Cross-batch scan finished: ${duplicateForensics.findings.length} potential duplicate(s) found`,
+      });
     } catch (e) {
       set({ busy: false, error: String(e) });
     }

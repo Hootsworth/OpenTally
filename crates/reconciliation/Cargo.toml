@@ -13,6 +13,8 @@ chrono = { workspace = true }
 common = { path = "../common" }
 master-data = { path = "../master-data" }
 persistence = { path = "../persistence" }
+rust_decimal = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+strsim = { workspace = true }
 tally-adapter = { path = "../tally-adapter" }

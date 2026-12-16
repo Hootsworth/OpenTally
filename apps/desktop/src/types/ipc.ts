@@ -371,3 +371,147 @@ export interface BackupManifestDto {
   created_at: string;
   schema_version: number;
 }
+
+export interface EncryptedBackupManifestDto {
+  backup_path: string;
+  manifest_path: string;
+  encrypted: boolean;
+  kdf: string;
+  iterations: number;
+  cipher: string;
+  ciphertext_sha256: string;
+  plaintext_sha256: string;
+  byte_size: number;
+  created_at: string;
+  schema_version: number;
+}
+
+export interface CompanySummaryDto {
+  company_id: string;
+  display_name: string;
+  tally_company_name: string;
+  default_currency: string;
+  fiscal_year_start: string | null;
+  fiscal_year_end: string | null;
+  batch_count: number;
+  voucher_count: number;
+  master_count: number;
+  last_batch_at: string | null;
+}
+
+export interface VoucherDiffItemDto {
+  status: "Matched" | "AmountMismatch" | "DateMismatch" | "PartyMismatch" | "MissingInTally" | "ExtraInTally";
+  local_voucher_id: string | null;
+  voucher_type: string;
+  voucher_number: string;
+  local_date: string | null;
+  remote_date: string | null;
+  local_party: string | null;
+  remote_party: string | null;
+  local_amount: string | null;
+  remote_amount: string | null;
+  summary: string;
+}
+
+export interface TwoWayDiffReportDto {
+  total_local: number;
+  total_remote: number;
+  matched_count: number;
+  mismatch_count: number;
+  missing_in_tally_count: number;
+  extra_in_tally_count: number;
+  items: VoucherDiffItemDto[];
+}
+
+export interface DuplicateForensicFindingDto {
+  candidate_voucher_id: string;
+  candidate_voucher_number: string;
+  candidate_voucher_type: string;
+  candidate_date: string;
+  matched_voucher_id: string;
+  matched_batch_id: string | null;
+  matched_batch_name: string | null;
+  matched_voucher_number: string;
+  matched_date: string;
+  match_kind: "ExactVoucherNumber" | "CompositeDatePartyAmount" | "FuzzyNearDuplicate";
+  confidence_bps: number;
+  reason: string;
+}
+
+export interface DuplicateForensicReportDto {
+  scanned_candidates: number;
+  scanned_historical: number;
+  exact_count: number;
+  composite_count: number;
+  fuzzy_count: number;
+  findings: DuplicateForensicFindingDto[];
+}
+
+export interface Gstr1ReportDto {
+  b2b: Array<{
+    voucher_id: string;
+    voucher_number: string;
+    voucher_date: string;
+    party_name: string;
+    party_gstin: string;
+    taxable_value: string;
+    invoice_value: string;
+  }>;
+  b2c_summary: Array<{
+    place_of_supply: string;
+    supply_type: string;
+    voucher_count: number;
+    taxable_value: string;
+  }>;
+  cdnr: Array<{
+    voucher_id: string;
+    note_type: string;
+    note_number: string;
+    note_date: string;
+    taxable_value: string;
+    total_tax: string;
+  }>;
+  hsn_summary: Array<{
+    hsn_sac: string;
+    voucher_count: number;
+    total_quantity: string;
+    taxable_value: string;
+  }>;
+  total_taxable: string;
+  total_tax: string;
+}
+
+export interface Gstr2bReconciliationReportDto {
+  total_books_purchases: number;
+  total_portal_rows: number;
+  matched_count: number;
+  tax_mismatch_count: number;
+  missing_in_books_count: number;
+  missing_in_2b_count: number;
+  items: Array<{
+    status: "Matched" | "TaxMismatch" | "MissingInBooks" | "MissingIn2b";
+    supplier_gstin: string;
+    invoice_number: string;
+    voucher_id: string | null;
+    books_taxable: string | null;
+    portal_taxable: string | null;
+    books_tax: string | null;
+    portal_tax: string | null;
+    summary: string;
+  }>;
+}
+
+export interface AuditPackExportResultDto {
+  zip_path: string;
+  zip_sha256: string;
+  zip_byte_size: number;
+  manifest: {
+    format_version: string;
+    created_at: string;
+    company_name: string;
+    batch_id: string;
+    batch_name: string;
+    voucher_count: number;
+    entries: Array<{ name: string; sha256: string; byte_size: number }>;
+  };
+}

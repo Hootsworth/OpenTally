@@ -10,7 +10,10 @@ use common::{
     PostingChunkId, SourceFileId, SourceRowId, ValidationIssueId, VoucherEntryId, VoucherId,
     WorksheetId, WorkspaceId,
 };
-use file_export::{ExportFormat, ExportScope};
+use file_export::{
+    build_gstr1_report, export_ca_audit_pack, reconcile_gstr2b_csv, AuditPackExportResult,
+    ExportFormat, ExportScope, Gstr1Report, Gstr2bReconciliationReport,
+};
 use grouping::{merge_voucher_groups, split_voucher_group, GroupingStrategy};
 use ingestion::{parse_decimal_value, DateLocale, NumberLocale};
 use mapping::{
@@ -25,18 +28,20 @@ use master_data::{
 };
 use opentally_core::CancellationToken;
 use persistence::{
-    BackupService, BatchPostingRepository, ImportRepository, TallyConnectionRecord,
-    WorkspaceRepository,
+    BackupService, BatchPostingRepository, CompanySummaryRecord, EncryptedBackupManifest,
+    ImportRepository, TallyConnectionRecord, WorkspaceRepository,
 };
 use reconciliation::{
-    build_manual_reconciliation, create_reversal_vouchers, ChunkStatus, ReconciliationOutcome,
+    analyze_cross_batch_duplicates, build_manual_reconciliation, compute_two_way_diff,
+    create_reversal_vouchers, ChunkStatus, DuplicateForensicReport, HistoricalVoucherRef,
+    ReconciliationOutcome, RemoteVoucherSnapshot, TwoWayDiffReport,
 };
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::str::FromStr;
 use tally_adapter::{EndpointConfig, TallyAdapter, TallyReleaseProfile};
-use tally_xml::translate_line_errors;
+use tally_xml::{parse_daybook_vouchers_xml, translate_line_errors};
 use tauri::{Emitter, State};
 use validation::{
     validate_vouchers, HistoricalVoucherFingerprint, ResolutionStatus, Severity, ValidationContext,
@@ -2993,4 +2998,244 @@ pub fn backup_create(
 pub fn backup_verify(backup_path: String) -> Result<bool, String> {
     BackupService::verify_sqlite_integrity(&backup_path).map_err(to_ipc_err)?;
     Ok(true)
+}
+
+#[tauri::command]
+pub fn workspace_company_summaries(
+    state: State<'_, AppState>,
+    workspace_id: String,
+) -> Result<Vec<CompanySummaryRecord>, String> {
+    let ws_id = parse_uuid(&workspace_id, WorkspaceId::parse)?;
+    WorkspaceRepository::new(&state.engine.db)
+        .list_company_summaries(ws_id)
+        .map_err(to_ipc_err)
+}
+
+#[tauri::command]
+pub fn reconciliation_two_way_diff_xml(
+    state: State<'_, AppState>,
+    batch_id: String,
+    tally_daybook_xml_path: String,
+) -> Result<TwoWayDiffReport, String> {
+    let bid = parse_uuid(&batch_id, BatchId::parse)?;
+    let xml_path =
+        file_export::validate_export_path(tally_daybook_xml_path.trim()).map_err(to_ipc_err)?;
+    let raw_bytes = std::fs::read(&xml_path)
+        .map_err(|e| format!("[ERR_DAYBOOK_READ] Failed reading DayBook XML: {e}"))?;
+    let daybook = parse_daybook_vouchers_xml(&raw_bytes).map_err(to_ipc_err)?;
+    let remotes: Vec<RemoteVoucherSnapshot> = daybook
+        .into_iter()
+        .map(|d| RemoteVoucherSnapshot {
+            voucher_type: d.voucher_type,
+            voucher_number: d.voucher_number,
+            voucher_date: d.voucher_date,
+            party_ledger_name: d.party_ledger_name,
+            guid: d.guid,
+            total_debit: d.total_debit,
+            total_credit: d.total_credit,
+        })
+        .collect();
+
+    let v_recs = ImportRepository::new(&state.engine.db)
+        .list_vouchers_for_batch(bid)
+        .map_err(to_ipc_err)?;
+    let locals: Vec<CanonicalVoucher> = v_recs
+        .into_iter()
+        .map(|r| serde_json::from_str(&r.payload_json).map_err(|e| format!("[ERR_VCH_JSON] {e}")))
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(compute_two_way_diff(&locals, &remotes))
+}
+
+#[tauri::command]
+pub fn reconciliation_cross_batch_duplicates(
+    state: State<'_, AppState>,
+    batch_id: String,
+) -> Result<DuplicateForensicReport, String> {
+    let bid = parse_uuid(&batch_id, BatchId::parse)?;
+    let bp_repo = BatchPostingRepository::new(&state.engine.db);
+    let batch = bp_repo
+        .get_batch(bid)
+        .map_err(to_ipc_err)?
+        .ok_or_else(|| "[ERR_BATCH_NOT_FOUND] Batch not found".to_owned())?;
+
+    let imp_repo = ImportRepository::new(&state.engine.db);
+    let cand_recs = imp_repo.list_vouchers_for_batch(bid).map_err(to_ipc_err)?;
+    let candidates: Vec<CanonicalVoucher> = cand_recs
+        .into_iter()
+        .map(|r| serde_json::from_str(&r.payload_json).map_err(|e| format!("[ERR_VCH_JSON] {e}")))
+        .collect::<Result<Vec<_>, _>>()?;
+
+    let hist_recs = imp_repo
+        .list_company_vouchers_for_forensics(batch.company_id, Some(bid))
+        .map_err(to_ipc_err)?;
+    let mut historical = Vec::with_capacity(hist_recs.len());
+    for (vr, batch_name) in hist_recs {
+        let Ok(vdate) = NaiveDate::parse_from_str(vr.voucher_date.trim(), "%Y-%m-%d") else {
+            continue;
+        };
+        let amount = serde_json::from_str::<CanonicalVoucher>(&vr.payload_json)
+            .ok()
+            .and_then(|v| {
+                let dr = v.total_debits().ok()?.amount();
+                let cr = v.total_credits().ok()?.amount();
+                Some(dr.max(cr))
+            })
+            .unwrap_or(Decimal::ZERO);
+        historical.push(HistoricalVoucherRef {
+            voucher_id: vr.id,
+            batch_id: vr.batch_id,
+            batch_name,
+            voucher_type: vr.voucher_type,
+            voucher_number: vr.voucher_number,
+            voucher_date: vdate,
+            party_ledger_name: vr.party_ledger_name,
+            amount,
+        });
+    }
+
+    Ok(analyze_cross_batch_duplicates(&candidates, &historical))
+}
+
+#[tauri::command]
+pub fn gst_generate_gstr1_report(
+    state: State<'_, AppState>,
+    batch_id: String,
+) -> Result<Gstr1Report, String> {
+    let bid = parse_uuid(&batch_id, BatchId::parse)?;
+    let v_recs = ImportRepository::new(&state.engine.db)
+        .list_vouchers_for_batch(bid)
+        .map_err(to_ipc_err)?;
+    let vouchers: Vec<CanonicalVoucher> = v_recs
+        .into_iter()
+        .map(|r| serde_json::from_str(&r.payload_json).map_err(|e| format!("[ERR_VCH_JSON] {e}")))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(build_gstr1_report(&vouchers))
+}
+
+#[tauri::command]
+pub fn gst_reconcile_gstr2b_csv(
+    state: State<'_, AppState>,
+    batch_id: String,
+    gstr2b_csv_path: String,
+) -> Result<Gstr2bReconciliationReport, String> {
+    let bid = parse_uuid(&batch_id, BatchId::parse)?;
+    let csv_path = file_export::validate_export_path(gstr2b_csv_path.trim()).map_err(to_ipc_err)?;
+    let csv_bytes = std::fs::read(&csv_path)
+        .map_err(|e| format!("[ERR_GSTR2B_READ] Failed reading GSTR-2B CSV: {e}"))?;
+    let v_recs = ImportRepository::new(&state.engine.db)
+        .list_vouchers_for_batch(bid)
+        .map_err(to_ipc_err)?;
+    let vouchers: Vec<CanonicalVoucher> = v_recs
+        .into_iter()
+        .map(|r| serde_json::from_str(&r.payload_json).map_err(|e| format!("[ERR_VCH_JSON] {e}")))
+        .collect::<Result<Vec<_>, _>>()?;
+    reconcile_gstr2b_csv(&vouchers, &csv_bytes).map_err(to_ipc_err)
+}
+
+#[tauri::command]
+pub fn batch_export_audit_pack(
+    state: State<'_, AppState>,
+    batch_id: String,
+    dest_zip_path: String,
+) -> Result<AuditPackExportResult, String> {
+    let bid = parse_uuid(&batch_id, BatchId::parse)?;
+    let bp_repo = BatchPostingRepository::new(&state.engine.db);
+    let batch = bp_repo
+        .get_batch(bid)
+        .map_err(to_ipc_err)?
+        .ok_or_else(|| "[ERR_BATCH_NOT_FOUND] Batch not found".to_owned())?;
+    let ws_repo = WorkspaceRepository::new(&state.engine.db);
+    let company_name = ws_repo
+        .get_company(batch.company_id)
+        .map_err(to_ipc_err)?
+        .map(|c| c.tally_company_name)
+        .unwrap_or_else(|| "Default Company".to_owned());
+
+    let imp_repo = ImportRepository::new(&state.engine.db);
+    let v_recs = imp_repo.list_vouchers_for_batch(bid).map_err(to_ipc_err)?;
+    let vouchers: Vec<CanonicalVoucher> = v_recs
+        .into_iter()
+        .map(|r| serde_json::from_str(&r.payload_json).map_err(|e| format!("[ERR_VCH_JSON] {e}")))
+        .collect::<Result<Vec<_>, _>>()?;
+    let master_recs = imp_repo
+        .list_masters(batch.company_id)
+        .map_err(to_ipc_err)?;
+    let masters: Vec<MasterEntity> = master_recs
+        .into_iter()
+        .map(|m| MasterEntity {
+            id: m.id,
+            company_id: m.company_id,
+            kind: MasterKind::parse(&m.kind).unwrap_or(MasterKind::Ledger),
+            name: m.name,
+            parent_name: m.parent_name,
+            source: MasterSource::UserList,
+        })
+        .collect();
+
+    let reconciliations = bp_repo.list_reconciliations(bid).map_err(to_ipc_err)?;
+    let audit_events = ws_repo
+        .list_audit_events(batch.workspace_id, 500)
+        .map_err(to_ipc_err)?;
+    let reconciliations_json = serde_json::to_string_pretty(&reconciliations)
+        .map_err(|e| format!("[ERR_REC_JSON] {e}"))?;
+    let audit_events_json =
+        serde_json::to_string_pretty(&audit_events).map_err(|e| format!("[ERR_AUDIT_JSON] {e}"))?;
+
+    let res = export_ca_audit_pack(
+        dest_zip_path.trim(),
+        &company_name,
+        &batch.id.to_string(),
+        &batch.name,
+        &masters,
+        &vouchers,
+        &reconciliations_json,
+        &audit_events_json,
+        TallyReleaseProfile::TallyPrime1To6,
+    )
+    .map_err(to_ipc_err)?;
+
+    bp_repo
+        .insert_export_artifact(&persistence::ExportArtifactRecord {
+            id: common::ExportArtifactId::new(),
+            batch_id: bid,
+            format: "AuditPackZip".to_owned(),
+            scope: "FullBatch".to_owned(),
+            file_path: res.zip_path.clone(),
+            sha256: res.zip_sha256.clone(),
+            record_count: vouchers.len(),
+            created_at: Utc::now().to_rfc3339(),
+        })
+        .map_err(to_ipc_err)?;
+    ws_repo
+        .append_audit_event(
+            batch.workspace_id,
+            "batch",
+            &batch.id.to_string(),
+            "batch.audit_pack_exported",
+            "operator",
+            &format!(
+                "Exported CA Audit Pack '{}' (sha256={})",
+                res.zip_path, res.zip_sha256
+            ),
+            "{}",
+        )
+        .map_err(to_ipc_err)?;
+
+    Ok(res)
+}
+
+#[tauri::command]
+pub fn backup_create_encrypted(
+    state: State<'_, AppState>,
+    dest_path: String,
+    passphrase: String,
+) -> Result<EncryptedBackupManifest, String> {
+    BackupService::create_encrypted_backup(&state.engine.db, &dest_path, &passphrase)
+        .map_err(to_ipc_err)
+}
+
+#[tauri::command]
+pub fn backup_verify_encrypted(enc_path: String, passphrase: String) -> Result<bool, String> {
+    BackupService::verify_encrypted_backup(&enc_path, &passphrase).map_err(to_ipc_err)
 }
