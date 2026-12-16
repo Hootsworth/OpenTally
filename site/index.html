@@ -191,7 +191,7 @@ footer .mark{background:var(--yellow);color:var(--ink)}
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to main content</a>
-<div class="strip"><div class="wrap"><span><strong>v1.0 readiness in progress</strong> — browser E2E, migration safeguards, release evidence, and guided onboarding are now in place</span><a class="link" href="https://github.com/Hootsworth/OpenTally/actions">View CI</a></div></div>
+<div class="strip"><div class="wrap"><span><strong>v1.0 readiness checks passed</strong> — browser E2E, migration safeguards, release evidence, and guided onboarding are verified in CI</span><a class="link" href="https://github.com/Hootsworth/OpenTally/actions/runs/49860577761">View passing CI</a></div></div>
 <header class="top"><div class="wrap nav">
   <a class="brand" href="#top" aria-label="openTally home"><span class="mark" aria-hidden="true">oT</span><span>open<b>Tally</b></span></a>
   <nav aria-label="Primary"><ul><li><a class="link" href="#downloads">Downloads</a></li><li><a class="link" href="#workflow">Workflow</a></li><li><a class="link" href="#compatibility">Compatibility</a></li><li><a class="link" href="#security">Security</a></li><li><a class="link" href="#faq">FAQ</a></li></ul></nav>
@@ -243,12 +243,12 @@ footer .mark{background:var(--yellow);color:var(--ink)}
 </ul>
 
 <section id="readiness" class="s white" aria-labelledby="r-h"><div class="wrap">
-  <div class="sh"><h2 id="r-h" class="disp">Built toward a trustworthy v1.0</h2><p>We are strengthening the release process before expanding compatibility claims. The remaining live-Tally qualification work is planned for v1.0.1.</p></div>
+  <div class="sh"><h2 id="r-h" class="disp">Verified toward a trustworthy v1.0</h2><p>The v1 readiness suite has passed across Windows, macOS, and Ubuntu. We are still strengthening the release process before expanding compatibility claims; live-Tally qualification remains planned for v1.0.1.</p></div>
   <div class="stats">
     <article class="stat a">
       <p class="big">E2E</p><h3>Browser smoke coverage</h3>
-      <p>Playwright now exercises the production web shell in CI, alongside type checks, linting, unit tests, and a release build.</p>
-      <dl class="rows"><div><dt>Frontend build</dt><dd>CI</dd></div><div><dt>Browser report</dt><dd>Attached</dd></div></dl>
+      <p>Playwright exercises the production web shell in CI, alongside type checks, linting, unit tests, and a release build.</p>
+      <dl class="rows"><div><dt>Frontend build</dt><dd>Passed</dd></div><div><dt>Browser report</dt><dd>Attached</dd></div></dl>
     </article>
     <article class="stat">
       <p class="big">v1</p><h3>Upgrade-safe local data</h3>
