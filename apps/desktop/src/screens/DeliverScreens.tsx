@@ -900,7 +900,7 @@ export const ConnectionManagerScreen: React.FC = () => {
 };
 
 export const SettingsBackupScreen: React.FC = () => {
-  const { auditEvents, loadAuditEvents, setError, setNotice } = useWorkbench();
+  const { auditEvents, workspaces, companies, batches, vouchers, issues, loadAuditEvents, setError, setNotice } = useWorkbench();
   const [backupPath, setBackupPath] = useState("");
   const [createPassphrase, setCreatePassphrase] = useState("");
   const [verifyPath, setVerifyPath] = useState("");
@@ -940,6 +940,31 @@ export const SettingsBackupScreen: React.FC = () => {
     } catch (err) {
       setError(String(err));
     }
+  };
+
+  const downloadSupportSummary = () => {
+    const summary = {
+      generated_at: new Date().toISOString(),
+      product: "openTally",
+      report_type: "redacted_support_summary",
+      runtime: isTauriRuntime() ? "tauri_desktop" : "browser_preview",
+      counts: {
+        workspaces: workspaces.length,
+        companies: companies.length,
+        batches: batches.length,
+        vouchers_in_current_view: vouchers.length,
+        validation_issues_in_current_view: issues.length,
+        loaded_audit_events: auditEvents.length,
+      },
+      notice: "This report intentionally excludes spreadsheet cells, voucher values, company names, file paths, connection endpoints, passphrases, and secrets.",
+    };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(summary, null, 2)], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "opentally-redacted-support-summary.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setNotice("Redacted support summary downloaded; review it before attaching it to an issue.");
   };
 
   return (
@@ -999,6 +1024,16 @@ export const SettingsBackupScreen: React.FC = () => {
           </button>
         </form>
       </div>
+
+      <section className="card-surface">
+        <h2 style={{ margin: "0 0 6px", fontSize: 16, fontWeight: 700 }}>Support Diagnostics</h2>
+        <p style={{ margin: "0 0 12px", color: "var(--color-ink-muted)", fontSize: 13 }}>
+          Download a small, redacted runtime summary for a GitHub issue. It contains counts only—never vouchers, spreadsheet cells, company names, paths, credentials, or passphrases.
+        </p>
+        <button type="button" className="btn-outline-sm" onClick={downloadSupportSummary}>
+          Download Redacted Support Summary
+        </button>
+      </section>
 
       <div className="card-surface">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>

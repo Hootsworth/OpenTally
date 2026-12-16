@@ -50,6 +50,9 @@ jobs:
           _APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           _TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           _TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          _WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          _WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          _WINDOWS_SIGNING_TIMESTAMP_URL: ${{ secrets.WINDOWS_SIGNING_TIMESTAMP_URL }}
         run: |
           for var in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD; do
             val_var="_${var}"
@@ -61,6 +64,19 @@ jobs:
               } >> "$GITHUB_ENV"
             fi
           done
+          if [ -n "${_WINDOWS_CERTIFICATE}" ]; then
+            windows_certificate_path="$RUNNER_TEMP/opentally-windows-signing.pfx"
+            printf '%s' "${_WINDOWS_CERTIFICATE}" | base64 --decode > "$windows_certificate_path"
+            echo "WINDOWS_CERTIFICATE_PATH=$windows_certificate_path" >> "$GITHUB_ENV"
+            if [ -n "${_WINDOWS_CERTIFICATE_PASSWORD}" ]; then
+              echo "WINDOWS_CERTIFICATE_PASSWORD<<EOF_OT_SIGN" >> "$GITHUB_ENV"
+              printf '%s\n' "${_WINDOWS_CERTIFICATE_PASSWORD}" >> "$GITHUB_ENV"
+              echo "EOF_OT_SIGN" >> "$GITHUB_ENV"
+            fi
+            if [ -n "${_WINDOWS_SIGNING_TIMESTAMP_URL}" ]; then
+              echo "WINDOWS_SIGNING_TIMESTAMP_URL=${_WINDOWS_SIGNING_TIMESTAMP_URL}" >> "$GITHUB_ENV"
+            fi
+          fi
       - name: Build Tauri bundle
         uses: tauri-apps/tauri-action@v0
         with:
@@ -74,12 +90,16 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   publish-checksums:
-    name: Publish SHA-256 Checksums
+    name: Publish Release Evidence
     runs-on: ubuntu-24.04
-    needs: build-tauri
+    needs: [build-tauri, sbom]
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
-      - name: Download release assets and publish SHA256SUMS.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: opentally-sbom
+          path: release-evidence
+      - name: Download release assets and publish checksums and SBOM
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
@@ -89,3 +109,16 @@ jobs:
           gh release download "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --dir release-assets
           (cd release-assets && rm -f SHA256SUMS.txt && sha256sum * > SHA256SUMS.txt)
           gh release upload "$TAG_NAME" release-assets/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG_NAME" release-evidence/opentally-sbom.spdx.json --repo "$GITHUB_REPOSITORY" --clobber
+
+  sbom:
+    name: Generate SPDX SBOM
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: opentally-sbom.spdx.json
+          artifact-name: opentally-sbom

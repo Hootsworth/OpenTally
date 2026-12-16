@@ -92,3 +92,55 @@ fn backup_and_restore_preserves_data_and_verifies_checksum() {
     assert_eq!(workspaces.len(), 1);
     assert_eq!(workspaces[0].name, "FY26 Client");
 }
+
+#[test]
+fn opening_a_pre_v1_database_creates_a_pre_migration_backup_and_preserves_existing_tables() {
+    let dir = TempDir::new().unwrap();
+    let db_path = dir.path().join("legacy-opentally.db");
+
+    {
+        let legacy = rusqlite::Connection::open(&db_path).unwrap();
+        legacy
+            .execute_batch(
+                "CREATE TABLE legacy_operator_notes (note TEXT NOT NULL);
+                 INSERT INTO legacy_operator_notes VALUES ('retain this evidence');",
+            )
+            .unwrap();
+    }
+
+    let migrated = Database::open(&db_path).unwrap();
+    let version: i64 = migrated
+        .with_conn(|c| {
+            Ok(
+                c.query_row("SELECT MAX(version) FROM schema_migrations", [], |r| {
+                    r.get(0)
+                })
+                .unwrap(),
+            )
+        })
+        .unwrap();
+    assert_eq!(version, 1);
+    let preserved: String = migrated
+        .with_conn(|c| {
+            Ok(
+                c.query_row("SELECT note FROM legacy_operator_notes", [], |r| r.get(0))
+                    .unwrap(),
+            )
+        })
+        .unwrap();
+    assert_eq!(preserved, "retain this evidence");
+
+    let backups = std::fs::read_dir(dir.path())
+        .unwrap()
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| {
+            name.starts_with("legacy-opentally.pre-migration-") && name.ends_with(".sqlite")
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        backups.len(),
+        1,
+        "expected a pre-migration backup, found {backups:?}"
+    );
+}

@@ -63,6 +63,30 @@ export const DashboardScreen: React.FC = () => {
         </button>
       </section>
 
+      {!activeWorkspaceId && (
+        <section
+          className="card-surface"
+          aria-label="Guided onboarding"
+          style={{ borderLeft: "4px solid var(--color-accent)" }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-md)", flexWrap: "wrap" }}>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--color-ink-soft)" }}>GET STARTED SAFELY</div>
+              <h2 style={{ margin: "4px 0 6px", fontSize: 18 }}>Your first reconciled Tally export</h2>
+              <p style={{ margin: 0, color: "var(--color-ink-muted)", maxWidth: 700 }}>
+                Create a local workspace and company profile, then import a copy of your spreadsheet. Review validation results before you export or post anything to Tally.
+              </p>
+            </div>
+          </div>
+          <ol style={{ margin: "14px 0 0", paddingLeft: 20, display: "grid", gap: 7, color: "var(--color-ink-muted)", fontSize: 13 }}>
+            <li>Create a workspace below; all working data stays on this device.</li>
+            <li>Configure the target company and Tally release profile.</li>
+            <li>Import a copied spreadsheet, map fields, group and validate vouchers.</li>
+            <li>Export first; use direct posting only with a controlled Tally company and review reconciliation.</li>
+          </ol>
+        </section>
+      )}
+
       {/* Pipeline Status Checklist */}
       <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "var(--space-md)" }}>
         <div className="card-surface">

@@ -55,11 +55,46 @@ jobs:
       - name: Build
         run: npm --prefix apps/desktop run build
 
+  frontend-e2e:
+    name: Frontend browser E2E
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install frontend dependencies
+        run: npm --prefix apps/desktop ci
+      - name: Install Chromium
+        run: npm --prefix apps/desktop exec playwright install --with-deps chromium
+      - name: Run browser smoke workflow
+        run: npm --prefix apps/desktop run test:e2e
+      - name: Upload browser test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/desktop/playwright-report
+            apps/desktop/test-results
+          if-no-files-found: ignore
+
   supply-chain:
     name: Dependency License & Security Check
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Audit production JavaScript dependencies
+        run: |
+          npm --prefix apps/desktop ci
+          npm --prefix apps/desktop audit --omit=dev --audit-level=high
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check licenses bans sources

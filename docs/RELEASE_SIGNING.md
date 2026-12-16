@@ -14,10 +14,13 @@
 | `APPLE_TEAM_ID` | macOS | Apple Developer Team ID |
 | `TAURI_SIGNING_PRIVATE_KEY` | All | Tauri updater private key for signed update manifests |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | All | Password protecting the updater private key |
+| `WINDOWS_CERTIFICATE` | Windows | Base64-encoded Authenticode `.pfx` certificate |
+| `WINDOWS_CERTIFICATE_PASSWORD` | Windows | Password protecting the `.pfx` certificate |
+| `WINDOWS_SIGNING_TIMESTAMP_URL` | Windows | Optional RFC 3161 timestamp service URL |
 
 ## Windows Authenticode Signing
 
-For Windows `.msi` and NSIS `.exe` Authenticode signing (EV token or Azure Trusted Signing / SignTool), add a signing certificate step or configure `tauri.conf.json` `bundle.windows.certificateThumbprint` / `signCommand` once an organization code-signing certificate is provisioned prior to `v1.0.0`.
+The release workflow decodes `WINDOWS_CERTIFICATE` only on the runner and uses Tauri's Windows `signCommand` hook to invoke `signtool.exe` with SHA-256 and an RFC 3161 timestamp. When no Windows certificate is configured, beta artifacts remain intentionally unsigned; when a certificate is configured but cannot be used, the build fails rather than publishing an incorrectly represented installer.
 
 ## Checksum Verification (`SHA256SUMS.txt`)
 

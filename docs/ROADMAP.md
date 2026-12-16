@@ -235,7 +235,7 @@ accounting feature coverage.
 | `v0.3.0` | `done` | **Operator Workbench, Official Installers & GST Core:** inline & bulk voucher edits with audited Undo/Redo, auto round-off (`≤ ₹1.00`), keyboard shortcuts (`/` / `j` / `k` / `Cmd+Z`), streaming progress & cancellation, GSTIN/HSN/POS/RCM/`Debit Note`/`Credit Note` support, `<LINEERROR>` translator, tagged GitHub Releases with `SHA256SUMS.txt` |
 | `v0.6.0` | `done` | **Inventory, Bank Statements & Platform Presets:** item invoices (`StockItem`, UOM, Godown, Batch/Expiry, Discount%), bill-wise `credit_period`, cost centres, 10 Indian bank/marketplace/billing presets (HDFC, ICICI, SBI, Axis, Kotak, Amazon, Flipkart, Razorpay, Shopify, Zoho Books), running-balance verifier, deterministic bank narration rules engine, and shareable `.opentally-template.json` templates |
 | `v0.9.0` | `done` | **Reconciliation, Multi-Company, CLI & Release Candidate:** two-way DayBook XML diff engine, cross-batch duplicate forensics, GSTR-1/2B prep & SHA-256 CA audit packs (`.zip`), multi-company overview & switching, `opentally-cli`, PBKDF2 + AES-256-GCM encrypted backups, Playwright E2E spec, `ubuntu-24.04` CI & release signing wiring |
-| `v1.0.0` | `planned` | **General Availability (GA):** live Tally.ERP 9 / TallyPrime compatibility pass, TallyPrime 7.x JSON GA graduation, frozen `v1` SQLite/template contracts, guided onboarding |
+| `v1.0.0` | `in_progress` | **General Availability (GA):** frozen `v1` SQLite/template contracts, guided onboarding, browser E2E, signed-release readiness, and release operations. Live Tally compatibility graduation is deferred to `v1.0.1`. |
 
 ## Version 1.0 scope
 
