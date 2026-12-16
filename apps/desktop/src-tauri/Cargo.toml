@@ -3,6 +3,9 @@ name = "opentally-desktop"
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
