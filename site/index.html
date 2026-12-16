@@ -191,7 +191,7 @@ footer .mark{background:var(--yellow);color:var(--ink)}
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to main content</a>
-<div class="strip"><div class="wrap"><span><strong>v0.9.0 Release Candidate</strong> — openTally is an Apache-2.0 open-source accounting workbench &amp; CLI for Windows &amp; macOS</span><a class="link" href="https://github.com/Hootsworth/OpenTally/releases">GitHub Releases</a></div></div>
+<div class="strip"><div class="wrap"><span><strong>v1.0 readiness in progress</strong> — browser E2E, migration safeguards, release evidence, and guided onboarding are now in place</span><a class="link" href="https://github.com/Hootsworth/OpenTally/actions">View CI</a></div></div>
 <header class="top"><div class="wrap nav">
   <a class="brand" href="#top" aria-label="openTally home"><span class="mark" aria-hidden="true">oT</span><span>open<b>Tally</b></span></a>
   <nav aria-label="Primary"><ul><li><a class="link" href="#downloads">Downloads</a></li><li><a class="link" href="#workflow">Workflow</a></li><li><a class="link" href="#compatibility">Compatibility</a></li><li><a class="link" href="#security">Security</a></li><li><a class="link" href="#faq">FAQ</a></li></ul></nav>
@@ -239,8 +239,29 @@ footer .mark{background:var(--yellow);color:var(--ink)}
 <ul class="facts">
   <li><h3><span class="sq" aria-hidden="true"></span>Exact decimal &amp; GST accounting</h3><p><code>rust_decimal</code> math, Mod-36 GSTIN checks, auto round-off, GSTR-1/2B prep, and SQLite <code>TEXT</code> storage prevent rounding drift.</p></li>
   <li><h3><span class="sq" aria-hidden="true"></span>Presets &amp; full cell provenance</h3><p>10 built-in Indian bank, marketplace &amp; billing presets, portable templates, and exact cell-to-voucher provenance.</p></li>
-  <li><h3><span class="sq" aria-hidden="true"></span>Forensics, CLI &amp; CA audit packs</h3><p>Two-way DayBook XML diffs, cross-batch duplicate scans, signed SHA-256 CA Audit Packs, and headless <code>opentally</code> CLI.</p></li>
+  <li><h3><span class="sq" aria-hidden="true"></span>Forensics, CLI &amp; CA audit packs</h3><p>Two-way DayBook XML diffs, cross-batch duplicate scans, SHA-256 CA Audit Packs, and headless <code>opentally</code> CLI.</p></li>
 </ul>
+
+<section id="readiness" class="s white" aria-labelledby="r-h"><div class="wrap">
+  <div class="sh"><h2 id="r-h" class="disp">Built toward a trustworthy v1.0</h2><p>We are strengthening the release process before expanding compatibility claims. The remaining live-Tally qualification work is planned for v1.0.1.</p></div>
+  <div class="stats">
+    <article class="stat a">
+      <p class="big">E2E</p><h3>Browser smoke coverage</h3>
+      <p>Playwright now exercises the production web shell in CI, alongside type checks, linting, unit tests, and a release build.</p>
+      <dl class="rows"><div><dt>Frontend build</dt><dd>CI</dd></div><div><dt>Browser report</dt><dd>Attached</dd></div></dl>
+    </article>
+    <article class="stat">
+      <p class="big">v1</p><h3>Upgrade-safe local data</h3>
+      <p>Schema migration tests preserve existing tables and create a pre-migration SQLite backup. Portable templates keep an explicit <code>1.0</code> schema contract.</p>
+      <dl class="rows"><div><dt>Backups</dt><dd>Verified</dd></div><div><dt>Support summary</dt><dd>Redacted</dd></div></dl>
+    </article>
+    <article class="stat b">
+      <p class="big">v1.0.1</p><h3>Live Tally validation</h3>
+      <p>Controlled testing against TallyPrime 7.x, TallyPrime 1–6, and Tally.ERP 9 is deliberately deferred. Until then, compatibility is fixture- and mock-verified only.</p>
+      <a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/V1_RELEASE_CHECKLIST.md">Read the release checklist</a>
+    </article>
+  </div>
+</div></section>
 
 <section id="downloads" class="s white" aria-labelledby="dl-h"><div class="wrap">
   <div class="sh"><h2 id="dl-h" class="disp">Download openTally for your desktop</h2><p>Your operating system is detected automatically. Pick your direct Windows or macOS installer below, or switch anytime.</p></div>
@@ -248,7 +269,7 @@ footer .mark{background:var(--yellow);color:var(--ink)}
     <article id="card-windows" class="card">
       <div class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 3.5 11 2.2v9.3H2V3.5Zm10-1.4L22 .7v10.8H12V2.1ZM2 12.5h9v9.3L2 20.5v-8Zm10 0h10v10.8l-10-1.4v-9.4Z"/></svg><span id="badge-windows" class="badge-muted">Windows x64</span></div>
       <h3>Windows Desktop</h3>
-      <p class="d">Native 64-bit Tauri desktop app packaged as a signed-ready Windows Installer (<code>.msi</code>) or NSIS setup (<code>.exe</code>). Ideal when Tally runs on the same PC.</p>
+      <p class="d">Native 64-bit Tauri desktop app packaged as a Windows Installer (<code>.msi</code>) or NSIS setup (<code>.exe</code>). Authenticode signing is enabled for release when a project certificate is configured.</p>
       <div class="acts"><a id="btn-win-msi" class="btn" href="https://github.com/Hootsworth/OpenTally/releases/latest">Download Windows (.msi)</a><a id="btn-win-exe" class="btn ghost" href="https://github.com/Hootsworth/OpenTally/releases/latest">NSIS Setup (.exe)</a></div>
       <p class="req">Windows 10 / 11 (x86_64) · Connects to local Tally XML server on localhost:9000</p>
     </article>
@@ -262,7 +283,7 @@ footer .mark{background:var(--yellow);color:var(--ink)}
   </div>
   <div class="rel" role="status" aria-live="polite"><span id="release-status">Checking GitHub Releases for latest published v0.9.0 installers…</span><a class="link" href="https://github.com/Hootsworth/OpenTally/releases">Open Releases on GitHub</a></div>
   <div class="src">
-    <div><h3>Linux, CLI &amp; build from source</h3><p>Linux bundles (<code>.AppImage</code> / <code>.deb</code>) and <code>SHA256SUMS.txt</code> checksums publish via release CI, or build the desktop app and headless <code>opentally-cli</code> locally with Rust + Node 22.</p></div>
+    <div><h3>Linux, CLI &amp; build from source</h3><p>Linux bundles (<code>.AppImage</code> / <code>.deb</code>), <code>SHA256SUMS.txt</code> checksums, and an SPDX software bill of materials publish via release CI. Or build the desktop app and headless <code>opentally-cli</code> locally with Rust + Node 22.</p></div>
     <div><div class="cp"><span id="copy-status" aria-live="polite"></span><button type="button" id="copy-build-cmd" class="btn sm">Copy commands</button></div>
     <pre role="region" aria-label="Build from source commands" tabindex="0"><code id="build-commands" style="background:none;padding:0">git clone https://github.com/Hootsworth/OpenTally.git
 cd OpenTally
@@ -309,9 +330,9 @@ npm --prefix apps/desktop ci && npm --prefix apps/desktop run tauri build</code>
     <caption>Tally version compatibility (XML baseline + capability-gated JSON)</caption>
     <thead><tr><th scope="col">Tally edition</th><th scope="col">Transport modes</th><th scope="col">Verification status</th></tr></thead>
     <tbody>
-      <tr><td>TallyPrime 7.x</td><td>XML HTTP (baseline), Tally XML file export, capability-gated JSON beta</td><td><span class="warn">Mock &amp; fixture verified; live verification scheduled for v1.0.0</span></td></tr>
-      <tr><td>TallyPrime 1.x – 6.x</td><td>XML HTTP (localhost / private LAN) &amp; Tally XML file export</td><td><span class="warn">Mock &amp; fixture verified; live verification scheduled for v1.0.0</span></td></tr>
-      <tr><td>Tally.ERP 9 (6.x)</td><td>XML HTTP (localhost / private LAN) &amp; Tally XML file export</td><td><span class="warn">Mock &amp; fixture verified; live verification scheduled for v1.0.0</span></td></tr>
+      <tr><td>TallyPrime 7.x</td><td>XML HTTP (baseline), Tally XML file export, capability-gated JSON beta</td><td><span class="warn">Mock &amp; fixture verified; controlled live validation planned for v1.0.1</span></td></tr>
+      <tr><td>TallyPrime 1.x – 6.x</td><td>XML HTTP (localhost / private LAN) &amp; Tally XML file export</td><td><span class="warn">Mock &amp; fixture verified; controlled live validation planned for v1.0.1</span></td></tr>
+      <tr><td>Tally.ERP 9 (6.x)</td><td>XML HTTP (localhost / private LAN) &amp; Tally XML file export</td><td><span class="warn">Mock &amp; fixture verified; controlled live validation planned for v1.0.1</span></td></tr>
     </tbody></table></div>
   <aside id="security" class="sec" aria-labelledby="sec-h">
     <span class="tag">Apache-2.0</span>
@@ -320,6 +341,7 @@ npm --prefix apps/desktop ci && npm --prefix apps/desktop run tauri build</code>
       <li><strong>Private-host boundary checks</strong>Tally endpoints restrict traffic to localhost and private RFC-1918 networks unless explicitly permitted.</li>
       <li><strong>AES-256-GCM encrypted backups</strong>Optional passphrase-derived (<code>PBKDF2-HMAC-SHA256</code>) encrypted SQLite backups with SHA-256 integrity verification.</li>
       <li><strong>XML / XXE &amp; formula-injection safety</strong>Strict XML entity rejection, formula neutralization on exported CSV/GSTR reports, and local SQLite persistence.</li>
+      <li><strong>Release evidence</strong>Production dependency auditing, checksums, and SPDX SBOM generation run in the release pipeline. Platform signing activates only when project credentials are configured.</li>
     </ul>
     <p class="req">Full documentation: <a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/COMPATIBILITY.md">Compatibility</a> and <a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/THREAT_MODEL.md">Threat Model</a></p>
   </aside>
@@ -332,21 +354,22 @@ npm --prefix apps/desktop ci && npm --prefix apps/desktop run tauri build</code>
     <details name="faq"><summary>Which Windows and macOS versions are supported?</summary><p>Windows installers target Windows 10 and 11 (64-bit <code>x86_64</code>) via <code>.msi</code> and NSIS <code>.exe</code>. macOS builds target Apple Silicon (<code>aarch64</code>) on macOS 12+ via <code>.dmg</code>, with full details on GitHub Releases.</p></details>
     <details name="faq"><summary>Can I use openTally without connecting directly to Tally over HTTP?</summary><p>Yes. You can import spreadsheets, configure column profiles, group and validate vouchers locally, and export Tally-compatible XML import files or review spreadsheets without an active HTTP connection to Tally.</p></details>
     <details name="faq"><summary>How does openTally handle disconnects or timeouts mid-batch?</summary><p>Chunked batches assign deterministic GUIDs and checkpoint each chunk in SQLite. If Tally drops a connection or returns truncated XML, openTally marks the chunk <code>Uncertain</code> rather than blindly retrying and creating duplicates, then lets you reconcile before resuming.</p></details>
-    <details name="faq"><summary>What if prebuilt installers are not listed on GitHub Releases yet?</summary><p>The repository ships a GitHub Actions release workflow (<code>.github/workflows/release.yml</code>) that builds Windows, macOS, and Linux bundles with <code>SHA256SUMS.txt</code> when a version tag (<code>v*</code>) is pushed. Until a tag finishes publishing, download buttons link to GitHub Releases and you can build from source with the commands above.</p></details>
+    <details name="faq"><summary>How are release installers verified?</summary><p>Each tagged release publishes <code>SHA256SUMS.txt</code> and an SPDX software bill of materials. The pipeline supports Windows Authenticode signing, macOS Developer ID signing/notarization, and Tauri updater signatures when the required project credentials are configured. Until then, unsigned beta artifacts are clearly treated as beta artifacts.</p></details>
+    <details name="faq"><summary>Are Tally compatibility claims live-verified?</summary><p>Not yet. XML and JSON behaviour is covered by fixtures and mock HTTP tests, but controlled live validation against TallyPrime 7.x, TallyPrime 1–6, and Tally.ERP 9 is planned for v1.0.1. We do not represent mock coverage as live compatibility.</p></details>
     <details name="faq"><summary>Can CA firms automate checks or encrypt local backups with <code>opentally-cli</code>?</summary><p>Yes. The headless <code>opentally</code> CLI runs preset/template validation, Tally XML/JSON/Audit-Pack export, two-way DayBook XML diffs, and PBKDF2 + AES-256-GCM encrypted SQLite backup creation/verification with CI exit codes (<code>0</code> clean, <code>2</code> discrepancies, <code>1</code> error).</p></details>
   </div>
 </div></section>
 
 <section class="cta" aria-labelledby="c-h"><div class="wrap">
-  <h2 id="c-h" class="disp">Ready for calmer Tally imports?</h2>
-  <p>Download the local-first desktop app for Windows or macOS, inspect the Rust &amp; SQLite architecture, and keep every voucher traceable.</p>
+  <h2 id="c-h" class="disp">Ready for calmer, traceable Tally imports?</h2>
+  <p>Start with the guided local workflow, keep every voucher traceable, and review validation before export or controlled posting.</p>
   <div class="cta-row"><a id="cta-download-btn" class="btn" href="https://github.com/Hootsworth/OpenTally/releases/latest"><span id="cta-download-label">Download openTally</span></a><a class="btn ghost" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/USER_GUIDE.md">Read User Guide</a></div>
 </div></section>
 </main>
 
 <footer><div class="wrap">
   <div class="ft"><a class="brand" href="#top" aria-label="openTally back to top"><span class="mark" aria-hidden="true">oT</span><span>open<b>Tally</b></span></a>
-  <ul><li><a class="link" href="https://github.com/Hootsworth/OpenTally">Repository</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/releases">Releases</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/ARCHITECTURE.md">Architecture</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/COMPATIBILITY.md">Compatibility</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/THREAT_MODEL.md">Threat Model</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/USER_GUIDE.md">User Guide</a></li></ul></div>
+  <ul><li><a class="link" href="https://github.com/Hootsworth/OpenTally">Repository</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/releases">Releases</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/V1_RELEASE_CHECKLIST.md">v1 Checklist</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/ARCHITECTURE.md">Architecture</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/COMPATIBILITY.md">Compatibility</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/THREAT_MODEL.md">Threat Model</a></li><li><a class="link" href="https://github.com/Hootsworth/OpenTally/blob/main/docs/USER_GUIDE.md">User Guide</a></li></ul></div>
   <div class="fb"><span>Apache-2.0 License · openTally Desktop Workbench</span><span>Built with Rust, SQLite &amp; Tauri 2 · Independent open-source project</span></div>
 </div></footer>
 
