@@ -1,6 +1,6 @@
 # Release Code Signing & Updater Configuration
 
-[`.github/workflows/release.yml`](../.github/workflows/release.yml) supports automated macOS code signing / notarization and Tauri updater signatures when repository secrets are configured, while still producing unsigned beta/RC installers + `SHA256SUMS.txt` when secrets are unset.
+[`.github/workflows/release.yml`](../.github/workflows/release.yml) supports automated macOS code signing / notarization and Tauri updater signatures when repository secrets are configured, while still producing unsigned beta/RC installers + `SHA256SUMS.txt` when secrets are unset (signing variables are only exported to `GITHUB_ENV` when non-empty so empty secrets never trigger `security import`).
 
 ## Optional GitHub Actions Secrets
 
